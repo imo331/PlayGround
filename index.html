@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mushroom Valley</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#5bc0eb;font-family:Arial,system-ui;color:#fff}canvas{display:block;width:100vw;height:100vh;image-rendering:auto}.hud{position:absolute;top:16px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:3px 3px 0 #173b66;font-weight:900;font-size:18px;pointer-events:none}.hud .center{text-align:center}.hud span{display:block}.controls{position:absolute;inset:0;pointer-events:none}.control-row{position:absolute;bottom:18px;display:flex;gap:10px}.control-row.left{left:18px}.control-row.right{right:18px}.btn{width:70px;height:70px;border:3px solid rgba(255,255,255,.78);border-radius:50%;background:rgba(18,73,116,.28);backdrop-filter:blur(3px);pointer-events:auto;touch-action:none;display:grid;place-items:center;font-size:30px;font-weight:900;user-select:none}.btn:active,.btn.active{background:rgba(255,255,255,.38);transform:scale(.94)}.jump{width:82px;height:82px;background:rgba(238,72,72,.32)}#toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);font-size:44px;font-weight:1000;text-align:center;text-shadow:4px 4px 0 #8a4e25;display:none}.start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#62c8ec,#b8e8f4);text-align:center}.start.hide{display:none}.card{background:rgba(17,91,154,.88);border:5px solid #fff;border-radius:20px;padding:28px 38px;box-shadow:0 12px 0 rgba(19,69,109,.5)}h1{margin:0 0 8px;font-size:48px;text-shadow:4px 4px 0 #8d4f25}.card p{margin:8px}.play{margin-top:18px;border:0;border-radius:12px;padding:14px 34px;font-size:24px;font-weight:900;color:#fff;background:#efb535;box-shadow:0 6px 0 #b66c21;cursor:pointer}@media(max-width:700px){.hud{top:8px;left:10px;right:10px;font-size:13px}.btn{width:58px;height:58px}.jump{width:68px;height:68px}.control-row{bottom:10px}.control-row.left{left:10px}.control-row.right{right:10px}.card{padding:22px}.card h1{font-size:38px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud"><div><span>MUSHROOM VALE</span><span id="score">000000</span></div><div class="center"><span>WORLD</span><span id="world">1-1</span></div><div><span style="text-align:right">COINS</span><span id="coins">× 00</span></div></div>
+<div id="toast">COURSE CLEAR!</div>
+<div class="start" id="start"><div class="card"><h1>MUSHROOM VALE</h1><p>A bright platform adventure</p><p>Collect coins • Find the royal acorn • Reach the goal</p><button class="play" id="play">PLAY</button></div></div>
+<div class="controls"><div class="control-row left"><div class="btn" data-key="left">◀</div><div class="btn" data-key="right">▶</div></div><div class="control-row right"><div class="btn jump" data-key="jump">▲</div></div></div>
+<script src="game.js"></script>
+</body></html>
