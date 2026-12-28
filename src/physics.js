@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PIER_Z, PIER_START, BEACH_MIN_X, WORLD } from './data.js';
+import { PIER_Z, PIER_START, BEACH_MIN_X, WORLD, FREEWAY } from './data.js';
 import { createTrafficCar } from './car.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -20,7 +20,19 @@ export const CAR = {
 export class CarPhysics {
   constructor(spawn) {
     this.spawn = { ...spawn };
+    this.configure({});
     this.reset();
+  }
+
+  // Tune handling/physics for a vehicle (from the dealership catalog).
+  configure({ speedMph = 152, accel = 1, reverseMax = 13, brakeDecel = 30, collRadius = 2.45 } = {}) {
+    this.maxSpeed = clamp(speedMph / 2.236936, 20, 90);
+    this.engineAccel = CAR.engineAccel * accel;
+    this.reverseMax = reverseMax;
+    this.brakeDecel = brakeDecel;
+    this.reverseAccel = CAR.reverseAccel;
+    this.collRadius = collRadius;
+    this.speedMphCap = speedMph;
   }
 
   reset(spawn = this.spawn) {
@@ -61,7 +73,6 @@ export class CarPhysics {
   step(dt, input, colliders) {
     dt = Math.min(dt, 1 / 30);
     const targetSteer = clamp(input.steer || 0, -1, 1);
-    // quick response; slightly faster return-to-centre
     const steerRate = targetSteer === 0 || Math.sign(targetSteer) !== Math.sign(this.steerTarget) ? 9.5 : 7.0;
     const maxDelta = steerRate * dt;
     this.steer += clamp(targetSteer - this.steer, -maxDelta, maxDelta);
@@ -85,17 +96,17 @@ export class CarPhysics {
     let accel = 0;
     if (brake > 0.02) {
       if (vLong > 0.6) {
-        accel -= brake * CAR.brakeDecel;
-      } else if (vLong > -CAR.reverseMax) {
-        accel -= brake * CAR.reverseAccel * (1 - clamp(-vLong / CAR.reverseMax, 0, 1) * 0.8);
+        accel -= brake * this.brakeDecel;
+      } else if (vLong > -this.reverseMax) {
+        accel -= brake * this.reverseAccel * (1 - clamp(-vLong / this.reverseMax, 0, 1) * 0.8);
       }
     }
     if (throttle > 0.02) {
       if (vLong < -0.6) {
-        accel += throttle * CAR.brakeDecel * 0.8;
+        accel += throttle * this.brakeDecel * 0.8;
       } else {
-        const ratio = clamp(vLong / CAR.maxSpeed, 0, 1);
-        accel += throttle * CAR.engineAccel * (1 - ratio * ratio) * (handbrake ? 0.78 : 1);
+        const ratio = clamp(vLong / this.maxSpeed, 0, 1);
+        accel += throttle * this.engineAccel * (1 - ratio * ratio) * (handbrake ? 0.78 : 1);
       }
     }
     // engine braking / rolling resistance
@@ -103,16 +114,13 @@ export class CarPhysics {
       accel -= Math.sign(vLong) * Math.min(Math.abs(vLong) / dt, 1.4 + Math.abs(vLong) * 0.045);
     }
     if (handbrake) {
-      // handbrake slows the car slightly but keeps momentum for drifting
       accel -= Math.sign(vLong) * Math.min(Math.abs(vLong) / dt, 4.6);
     }
-    // aerodynamic drag
     accel -= Math.sign(vLong) * vLong * vLong * CAR.aeroDrag;
     vLong += accel * dt;
-    // clamp tiny numerical noise around zero when coasting/braking
     if (Math.abs(vLong) < 0.06 && throttle < 0.02) vLong = 0;
-    if (vLong > CAR.maxSpeed) vLong = CAR.maxSpeed;
-    if (vLong < -CAR.reverseMax) vLong = -CAR.reverseMax;
+    if (vLong > this.maxSpeed) vLong = this.maxSpeed;
+    if (vLong < -this.reverseMax) vLong = -this.reverseMax;
     this.braking = (brake > 0.05 && startLong > 0.4) || handbrake;
 
     // ---- steering / yaw
@@ -126,10 +134,8 @@ export class CarPhysics {
     const yawCap = latLimit / Math.max(speed, 1.8);
     targetYaw = clamp(targetYaw, -yawCap, yawCap);
     if (handbrake) targetYaw *= 1.16;
-    // when at a standstill, no yaw; when reversing, yaw flips naturally with vLong
     const yawResponse = 1 - Math.exp(-dt * (handbrake ? 8.5 : 11));
     this.yawRate += (targetYaw - this.yawRate) * yawResponse;
-    // limit yaw at very low speed
     const lowSpeedFade = clamp(speed / 1.2, 0, 1);
     this.yawRate *= lowSpeedFade > 0 ? 1 : 0;
     this.heading += this.yawRate * dt * lowSpeedFade;
@@ -141,12 +147,9 @@ export class CarPhysics {
     fz = Math.cos(this.heading);
     rx = -Math.cos(this.heading);
     rz = Math.sin(this.heading);
-    // vLong/vLat were in old frame; transform world vector using new basis by rotating old components
-    // old world velocity from old basis is not stored, so rotate (vLong, vLat) by -deltaYaw
     const dYaw = this.yawRate * dt * lowSpeedFade;
     const cosD = Math.cos(dYaw);
     const sinD = Math.sin(dYaw);
-    // old forward axis relative to new forward: rotating the frame by +dYaw means components rotate by -dYaw
     let vLongNew = vLong * cosD - vLat * sinD;
     const vLatNew0 = vLong * sinD + vLat * cosD;
 
@@ -154,7 +157,6 @@ export class CarPhysics {
     const normalGrip = lerp(10.5, 6.4, speedFactor);
     const grip = handbrake ? 1.1 : normalGrip;
     const vLatNew = vLatNew0 * Math.exp(-grip * dt);
-    // small extra stabilising drag while sliding hard without handbrake
     vLongNew *= 1 - Math.min(0.4, Math.abs(vLatNew0) * 0.008 * dt * 60);
 
     this.vx = fx * vLongNew + rx * vLatNew;
@@ -205,7 +207,6 @@ export class CarPhysics {
           let pen = radius - dist;
           if (pen <= 0) continue;
           if (dist < 1e-5) {
-            // centre is inside the box; push out through the nearest face
             const dl = cx - b.minX;
             const dr = b.maxX - cx;
             const dt = cz - b.minZ;
@@ -227,14 +228,12 @@ export class CarPhysics {
             const restitution = 0.12;
             const tx = this.vx - vn * nx;
             const tz = this.vz - vn * nz;
-            // scrub tangential speed slightly on wall contact
             const scrub = 1 - Math.min(0.35, impact * 0.03);
             this.vx = tx * scrub + nx * (-vn * restitution);
             this.vz = tz * scrub + nz * (-vn * restitution);
             if (impact > this.impact) this.impact = impact;
             this.vx *= 0.86;
             this.vz *= 0.86;
-            // a little yaw torque so the car deflects along the wall instead of sticking
             const rx = fx * off;
             const rz = fz * off;
             const torque = rx * nz - rz * nx;
@@ -256,7 +255,7 @@ export class CarPhysics {
     const killZ = (sign) => {
       if (this.vz * sign > 0) this.vz = 0;
     };
-    // outer city edges
+    // outer city + freeway edges
     if (this.x > WORLD.maxX) { this.x = WORLD.maxX; killX(1); }
     if (this.z > WORLD.maxZ) { this.z = WORLD.maxZ; killZ(1); }
     if (this.z < WORLD.minZ) { this.z = WORLD.minZ; killZ(-1); }
@@ -265,14 +264,14 @@ export class CarPhysics {
       const dz = this.z - PIER_Z;
       const corridorHalf = 10;
       if (Math.abs(dz) <= corridorHalf + 0.35) {
-        // inside the pier corridor: fence it in and stop at the end of the pier
         if (dz > corridorHalf) { this.z = PIER_Z + corridorHalf; killZ(1); }
         if (dz < -corridorHalf) { this.z = PIER_Z - corridorHalf; killZ(-1); }
         if (this.x < -760) { this.x = -760; killX(-1); }
       } else if (this.x < BEACH_MIN_X) {
-        // water's edge
         this.x = BEACH_MIN_X;
         killX(-1);
+      } else if (this.z < PIER_Z - corridorHalf - 0.3 || this.z > PIER_Z + corridorHalf + 0.3) {
+        // south / north of the pier on the sand: fine, beach is drivable
       }
     }
   }
@@ -280,23 +279,89 @@ export class CarPhysics {
 
 // ============================================================ AI TRAFFIC
 
+const C = {
+  white: '#ecebe6', silver: '#b9bdc3', grey: '#7a8088', black: '#202328', red: '#a9241d', brightRed: '#d13a2a',
+  blue: '#28507f', navy: '#1a2c4c', green: '#395a45', teal: '#2c7d82', yellow: '#f0b429', orange: '#e2762c',
+  beige: '#c9b48f', cream: '#e7d9bf', purple: '#5a3a76', maroon: '#6e2626', pink: '#d98da0', taxi: '#f4c430',
+};
+
+function lane(type, axis, road, dir, offset, start, speed, color, extra = {}) {
+  return { type, axis, road, dir, offset, start, speed, color, ...extra };
+}
+
 const LANE_DEFS = [
-  { type: 'taxi', axis: 'x', road: 55, dir: -1, offset: -6.4, start: -132, speed: 10.2, color: '#f4c430' },
-  { type: 'sedan', axis: 'x', road: 55, dir: 1, offset: 6.4, start: -640, speed: 9.4, color: '#e7e4dc' },
-  { type: 'sedan', axis: 'x', road: 55, dir: 1, offset: 2.3, start: -180, speed: 11.4, color: '#2b4d6f' },
-  { type: 'suv', axis: 'x', road: -55, dir: -1, offset: -2.3, start: 310, speed: 11.0, color: '#23262b' },
-  { type: 'van', axis: 'x', road: -55, dir: 1, offset: 2.3, start: -280, speed: 9.8, color: '#e8e3d8' },
-  { type: 'classic', axis: 'x', road: 165, dir: -1, offset: -6.4, start: 110, speed: 8.8, color: '#6e2c8f' },
-  { type: 'sedan', axis: 'x', road: -165, dir: 1, offset: 2.3, start: -310, speed: 12.0, color: '#b7342a' },
-  { type: 'taxi', axis: 'x', road: -385, dir: 1, offset: 6.4, start: -230, speed: 10.0, color: '#f4c430' },
-  { type: 'suv', axis: 'z', road: 0, dir: -1, offset: 2.3, start: 44, speed: 9.2, color: '#e9e7e2' },
-  { type: 'classic', axis: 'z', road: 0, dir: -1, offset: 6.4, start: 20, speed: 8.2, color: '#1c7a86' },
-  { type: 'sedan', axis: 'z', road: -440, dir: 1, offset: -2.3, start: -250, speed: 10.4, color: '#c9ccd1' },
-  { type: 'suv', axis: 'z', road: -440, dir: -1, offset: 2.3, start: 205, speed: 9.6, color: '#3e5c46' },
-  { type: 'sedan', axis: 'z', road: 330, dir: 1, offset: -6.4, start: -340, speed: 11.6, color: '#d8d5cf' },
-  { type: 'taxi', axis: 'x', road: 275, dir: -1, offset: -2.3, start: 380, speed: 11.8, color: '#f4c430' },
-  { type: 'van', axis: 'x', road: 385, dir: 1, offset: 6.4, start: 180, speed: 10.0, color: '#c7d1dc' },
-  { type: 'sedan', axis: 'z', road: 110, dir: -1, offset: 6.4, start: 280, speed: 12.2, color: '#7a2f2a' },
+  // --- Santa Monica Blvd (z = 55) & the pier lane
+  lane('taxi', 'x', 55, -1, -6.4, -132, 10.2, C.taxi, { pier: true }),
+  lane('sports', 'x', 55, -1, -2.3, 240, 13.5, C.brightRed),
+  lane('sedan', 'x', 55, 1, 6.4, -640, 9.4, C.white),
+  lane('sedan', 'x', 55, 1, 2.3, -180, 11.4, C.blue),
+  lane('bus', 'x', 55, 1, 6.4, -360, 8.8, '#c92a22', { pier: true }),
+  lane('luxury', 'x', 55, 1, 2.3, 40, 11.8, C.navy),
+  lane('rickshaw', 'z', -440, 1, -2.3, -20, 6.4, '#7fc23a'),
+  // --- Venice / coast highway (x = -440)
+  lane('sedan', 'z', -440, 1, -2.3, -250, 10.4, '#c9ccd1'),
+  lane('suv', 'z', -440, -1, 2.3, 205, 9.6, '#3e5c46'),
+  lane('van', 'z', -440, -1, 6.4, 330, 9.4, C.teal),
+  lane('police', 'z', -440, 1, -6.4, 410, 15.5, C.black),
+  lane('pickup', 'z', -440, -1, 2.3, 100, 9.8, C.orange),
+  // --- west side streets
+  lane('sedan', 'x', -55, -1, -2.3, 310, 11.0, '#23262b'),
+  lane('van', 'x', -55, 1, 2.3, -280, 9.8, '#e8e3d8'),
+  lane('taxi', 'x', -55, -1, -6.4, 40, 11.5, C.taxi),
+  lane('sports', 'x', -55, 1, 6.4, -120, 13.0, C.yellow),
+  lane('sedan', 'x', 165, -1, -6.4, 110, 8.8, '#6e2c8f'),
+  lane('suv', 'x', 165, 1, 2.3, -120, 10.2, C.silver),
+  lane('classic', 'x', 165, 1, 6.4, 360, 9.2, '#1c7a86'),
+  lane('sedan', 'x', -165, 1, 2.3, -310, 12.0, '#b7342a'),
+  lane('luxury', 'x', -165, -1, -2.3, 130, 11.2, C.black),
+  lane('ambulance', 'x', -165, 1, 6.4, 20, 14.0, C.white),
+  lane('taxi', 'x', -385, 1, 6.4, -230, 10.0, C.taxi),
+  lane('sports', 'x', -385, -1, -2.3, -60, 13.2, C.white),
+  lane('classic', 'x', -385, 1, 2.3, 200, 9.0, C.pink),
+  lane('suv', 'x', -275, -1, -6.4, -180, 10.6, C.navy),
+  lane('sedan', 'x', -275, 1, 2.3, 330, 11.0, C.cream),
+  lane('sedan', 'x', 275, -1, -2.3, 380, 11.8, C.silver),
+  lane('pickup', 'x', 275, 1, 6.4, 40, 10.2, C.green),
+  lane('van', 'x', 385, 1, 6.4, 180, 10.0, '#c7d1dc'),
+  lane('fire', 'x', 385, -1, -2.3, 420, 12.0, '#c21f18'),
+  lane('sedan', 'x', 385, -1, -6.4, -40, 11.2, C.maroon),
+  lane('suv', 'x', 495, 1, 2.3, 260, 10.4, C.white),
+  lane('luxury', 'x', 495, -1, -2.3, 120, 11.6, C.gold || C.beige),
+  lane('taxi', 'x', 495, 1, -6.4, -240, 10.8, C.taxi, { skip: false }),
+  // --- north-south streets
+  lane('suv', 'z', 0, -1, 2.3, 44, 9.2, '#e9e7e2'),
+  lane('classic', 'z', 0, -1, 6.4, 20, 8.2, '#1c7a86'),
+  lane('sports', 'z', 0, 1, -2.3, -140, 12.8, C.orange),
+  lane('sedan', 'z', 0, 1, -6.4, 300, 10.5, C.grey),
+  lane('sedan', 'z', 330, 1, -6.4, -340, 11.6, '#d8d5cf'),
+  lane('bus', 'z', 330, -1, 6.4, -100, 9.0, '#c92a22'),
+  lane('suv', 'z', 330, -1, 2.3, 120, 10.0, C.blue),
+  lane('police', 'z', 110, -1, 6.4, 280, 15.2, C.black),
+  lane('sedan', 'z', 110, 1, -2.3, -380, 11.4, '#7a2f2a'),
+  lane('pickup', 'z', 110, -1, 2.3, -60, 10.1, C.silver),
+  lane('van', 'z', -110, 1, 6.4, -420, 9.6, C.white),
+  lane('sedan', 'z', -110, -1, -2.3, 260, 11.0, C.teal),
+  lane('ambulance', 'z', -110, 1, -6.4, -120, 14.2, C.white),
+  lane('sedan', 'z', -220, -1, 2.3, -80, 10.4, C.beige),
+  lane('suv', 'z', -220, 1, -6.4, 360, 10.8, C.black),
+  lane('sports', 'z', -330, 1, -2.3, 150, 12.6, C.red),
+  lane('van', 'z', -330, -1, 6.4, -300, 9.8, C.cream),
+  lane('sedan', 'z', 220, 1, -2.3, 420, 10.6, C.silver),
+  lane('suv', 'z', 220, -1, 6.4, -150, 9.9, C.green),
+  lane('luxury', 'z', 440, -1, 2.3, 60, 11.2, C.white),
+  lane('taxi', 'z', 440, 1, -6.4, -300, 11.0, C.taxi),
+  // --- Freeway (east edge N-S, south edge E-W): fast long-haul traffic
+  lane('semi', 'z', 634, -1, -11.5, -320, 17.0, C.red, { freeway: true }),
+  lane('sedan', 'z', 634, -1, -4.0, 60, 21.0, C.white, { freeway: true }),
+  lane('sports', 'z', 634, -1, 4.0, 280, 24.0, C.orange, { freeway: true }),
+  lane('suv', 'z', 634, 1, -4.0, -160, 20.0, C.navy, { freeway: true }),
+  lane('semi', 'z', 634, 1, 4.0, 150, 16.5, C.white, { freeway: true }),
+  lane('luxury', 'z', 634, 1, 11.0, -420, 22.0, C.silver, { freeway: true }),
+  lane('semi', 'x', 594, -1, -11.0, 380, 16.8, C.white, { freeway: true }),
+  lane('sedan', 'x', 594, -1, -3.5, 120, 21.0, C.red, { freeway: true }),
+  lane('suv', 'x', 594, 1, 3.5, -260, 20.0, C.black, { freeway: true }),
+  lane('semi', 'x', 594, 1, 11.0, 40, 16.2, C.blue, { freeway: true }),
+  lane('sports', 'x', 594, 1, 3.5, 500, 23.0, C.white, { freeway: true }),
 ];
 
 export class TrafficSystem {
@@ -304,14 +369,26 @@ export class TrafficSystem {
     this.scene = scene;
     this.cars = [];
     for (const def of LANE_DEFS) {
-      const car = createTrafficCar(def.type, def.color);
+      const car = createTrafficCar(def.type, def.color, { phase: (this.cars.length * 0.73) % 4 });
       const isX = def.axis === 'x';
-      const laneCoord = isX ? def.road + def.offset : def.road + def.offset;
+      const laneCoord = def.road + def.offset;
       let heading;
       if (isX) heading = def.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       else heading = def.dir > 0 ? 0 : Math.PI;
-      const min = isX ? (def.road === 55 ? -748 : -512) : -516;
-      const max = isX ? 566 : 524;
+      let min;
+      let max;
+      if (def.freeway) {
+        min = isX ? FREEWAY.minX : FREEWAY.minZ;
+        max = isX ? FREEWAY.maxX : FREEWAY.maxZ;
+      } else if (isX) {
+        // Only the pier lanes continue west across the sand to Pacific Park;
+        // every other east-west lane stays on the paved city street.
+        min = def.road === 55 && def.pier ? -748 : -444;
+        max = 608;
+      } else {
+        min = -546;
+        max = 546;
+      }
       const ai = {
         ...def,
         car,
@@ -326,6 +403,7 @@ export class TrafficSystem {
         z: 0,
         fx: 0,
         fz: 0,
+        radius: (car.def && car.def.collRadius) || 2.45,
       };
       this.computePos(ai);
       car.root.position.set(ai.x, 0.036, ai.z);
@@ -349,9 +427,11 @@ export class TrafficSystem {
     }
   }
 
-  update(dt, playerPos, playerSpeed = 0) {
+  update(dt, playerPos, playerSpeed = 0, elapsed = 0) {
     for (let i = 0; i < this.cars.length; i++) {
       const ai = this.cars[i];
+      const fx = ai.fx;
+      const fz = ai.fz;
       if (ai.pause > 0) {
         ai.pause -= dt;
         ai.curSpeed = THREE.MathUtils.lerp(ai.curSpeed, 0, 0.2);
@@ -359,41 +439,34 @@ export class TrafficSystem {
         // slow down for the player when they are in front of the car
         const dx = playerPos.x - ai.x;
         const dz = playerPos.z - ai.z;
-        const ahead = dx * ai.fx + dz * ai.fz;
-        const lateral = Math.abs(dx * -ai.fz + dz * ai.fx);
+        const ahead = dx * fx + dz * fz;
+        const lateral = Math.abs(dx * -fz + dz * fx);
         let target = ai.speed;
-        if (ahead > 0 && ahead < 12 && lateral < 2.8) target = 0.6;
+        const lookAhead = ai.type === 'semi' || ai.type === 'bus' ? 20 : 13;
+        if (ahead > 0 && ahead < lookAhead && lateral < 3.0) target = 0.5;
         // slow for other cars ahead in same lane
         for (let j = 0; j < this.cars.length; j++) {
           if (i === j) continue;
           const o = this.cars[j];
           if (o.axis !== ai.axis) continue;
-          if (Math.abs(o.laneCoord - ai.laneCoord) > 1.0) continue;
-          const d = (o.x - ai.x) * ai.fx + (o.z - ai.z) * ai.fz;
-          if (d > 0 && d < 14) target = Math.min(target, o.curSpeed * 0.82);
+          if (Math.abs(o.laneCoord - ai.laneCoord) > 1.2) continue;
+          const d = (o.x - ai.x) * fx + (o.z - ai.z) * fz;
+          if (d > 0 && d < 16) target = Math.min(target, o.curSpeed * 0.82);
         }
-        ai.curSpeed += (target - ai.curSpeed) * Math.min(1, dt * 2.4);
+        // ease back up to cruise speed, brake faster than accelerate
+        const rate = target < ai.curSpeed ? 4.2 : 2.0;
+        ai.curSpeed += (target - ai.curSpeed) * Math.min(1, dt * rate);
         ai.pos += ai.dir * ai.curSpeed * dt;
-        // wrap around, but don't teleport in front of the player's eyes
-        if (ai.pos > ai.max) {
-          const wrapPos = ai.min;
-          const wx = ai.axis === 'x' ? wrapPos : ai.laneCoord;
-          const wz = ai.axis === 'x' ? ai.laneCoord : wrapPos;
-          if (Math.hypot(playerPos.x - wx, playerPos.z - wz) > 75) ai.pos = wrapPos;
-          else ai.pos = ai.max;
-        } else if (ai.pos < ai.min) {
-          const wrapPos = ai.max;
-          const wx = ai.axis === 'x' ? wrapPos : ai.laneCoord;
-          const wz = ai.axis === 'x' ? ai.laneCoord : wrapPos;
-          if (Math.hypot(playerPos.x - wx, playerPos.z - wz) > 75) ai.pos = wrapPos;
-          else ai.pos = ai.min;
-        }
+        // loop around the route ends (edges of the city / freeway)
+        if (ai.pos > ai.max) ai.pos = ai.min;
+        else if (ai.pos < ai.min) ai.pos = ai.max;
         void playerSpeed;
       }
       this.computePos(ai);
       ai.car.root.position.set(ai.x, 0.036, ai.z);
       ai.car.root.rotation.y = ai.heading;
-      ai.car.updateVisual({ speed: ai.curSpeed, steer: 0, dt });
+      const braking = ai.curSpeed < ai.speed * 0.8;
+      ai.car.updateVisual({ speed: ai.curSpeed * Math.sign(ai.curSpeed < 2 && ai.pause > 0 ? 0 : 1), steer: 0, dt, elapsed, braking });
     }
   }
 
@@ -402,11 +475,12 @@ export class TrafficSystem {
     let hit = 0;
     const px = physics.x;
     const pz = physics.z;
+    const pr = (physics.collRadius || 2.45) - 2.45;
     for (const ai of this.cars) {
       const dx = px - ai.x;
       const dz = pz - ai.z;
       const dist = Math.hypot(dx, dz);
-      const minDist = 2.45;
+      const minDist = ai.radius + pr * 0.7;
       if (dist >= minDist) continue;
       let nx = dx / (dist || 1);
       let nz = dz / (dist || 1);
@@ -414,7 +488,6 @@ export class TrafficSystem {
       const pen = minDist - dist;
       physics.x += nx * pen;
       physics.z += nz * pen;
-      // AI velocity along its heading
       const avx = ai.fx * ai.curSpeed;
       const avz = ai.fz * ai.curSpeed;
       const rvx = physics.vx - avx;

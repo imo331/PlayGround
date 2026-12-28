@@ -4,9 +4,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import * as T from './textures.js';
 import {
   ROAD_X, ROAD_Z, PIER_Z, PIER_START, PIER_END, COAST_X,
-  LANDMARKS, districtAt,
+  LANDMARKS, districtAt, FREEWAY, DEALERSHIP,
 } from './data.js';
 import { mulberry32 } from './textures.js';
+import { createTrafficCar } from './car.js';
 
 const GROUND_Y = 0.13;
 const DEG = Math.PI / 180;
@@ -200,15 +201,26 @@ export function buildWorld(scene, renderer, quality = { shadow: 2048 }) {
   wetSand.position.set(-555, 0.02, 0);
   scene.add(wetSand);
 
-  // city base ground (east of the beach)
+  // city base ground (east of the beach, extending out to the freeway ring)
+  const groundTex = T.asphaltTexture();
+  groundTex.repeat.set(64, 66);
   const baseGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(1250, 1200),
-    new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.97, metalness: 0.02, color: 0x8a8580 }),
+    new THREE.PlaneGeometry(1320, 1350),
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.97, metalness: 0.02, color: 0x8a8580 }),
   );
   baseGround.rotation.x = -Math.PI / 2;
-  baseGround.position.set(175, -0.03, 0);
+  baseGround.position.set(195, -0.03, 40);
   baseGround.receiveShadow = true;
   scene.add(baseGround);
+  // dry scrub ground beyond the freeway edge so the horizon never shows a hard seam
+  const outerGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(1500, 2600),
+    new THREE.MeshStandardMaterial({ color: 0x776f62, roughness: 1 }),
+  );
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.set(700, -0.09, 100);
+  outerGround.receiveShadow = true;
+  scene.add(outerGround);
 
   // ------------------------------------------------------------ ocean shader
   const oceanGeo = new THREE.PlaneGeometry(1500, 1900, 110, 90);
@@ -302,12 +314,20 @@ export function buildWorld(scene, renderer, quality = { shadow: 2048 }) {
     m.receiveShadow = true;
     scene.add(m);
   }
-  const ewLen = 1040;
+  const ewLen = 1066;
   const ewRoadGeo = roadGeometry(18, ewLen);
   ewRoadGeo.rotateY(Math.PI / 2);
   for (const z of ROAD_Z) {
     const m = new THREE.Mesh(ewRoadGeo, roadMat);
-    m.position.set(71, 0.032, z);
+    m.position.set(84, 0.032, z);
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+  // north-south connectors from the southern city streets to the freeway
+  const nsConnectorGeo = roadGeometry(18, 68);
+  for (const x of ROAD_X) {
+    const m = new THREE.Mesh(nsConnectorGeo, roadMat);
+    m.position.set(x, 0.031, 550);
     m.receiveShadow = true;
     scene.add(m);
   }
@@ -331,6 +351,173 @@ export function buildWorld(scene, renderer, quality = { shadow: 2048 }) {
   }
   intersections.instanceMatrix.needsUpdate = true;
   scene.add(intersections);
+
+  // ------------------------------------------------------------ freeway ring (I-110 / I-10 style)
+  {
+    const fwTex = T.freewayTexture();
+    const fwMat = new THREE.MeshStandardMaterial({ map: fwTex, roughness: 0.9, metalness: 0.06, envMapIntensity: 0.4 });
+    const stripGeo = (width, length) => {
+      const g = new THREE.PlaneGeometry(width, length);
+      g.rotateX(-Math.PI / 2);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (length / width));
+      return g;
+    };
+    const nsLen = FREEWAY.maxZ - FREEWAY.minZ;
+    const nsGeo = stripGeo(FREEWAY.half * 2, nsLen);
+    const nsMesh = new THREE.Mesh(nsGeo, fwMat);
+    nsMesh.position.set(FREEWAY.nsX, 0.042, (FREEWAY.maxZ + FREEWAY.minZ) / 2);
+    nsMesh.receiveShadow = true;
+    scene.add(nsMesh);
+
+    const ewLenFw = FREEWAY.maxX - FREEWAY.minX;
+    const ewGeo = stripGeo(FREEWAY.half * 2, ewLenFw);
+    ewGeo.rotateY(Math.PI / 2);
+    const ewMesh = new THREE.Mesh(ewGeo, fwMat);
+    ewMesh.position.set((FREEWAY.maxX + FREEWAY.minX) / 2, 0.044, FREEWAY.ewZ);
+    ewMesh.receiveShadow = true;
+    scene.add(ewMesh);
+
+    // interchange deck (hides the seam where both freeways cross)
+    const deckGeo = new THREE.PlaneGeometry(FREEWAY.half * 2 + 1, FREEWAY.half * 2 + 1);
+    deckGeo.rotateX(-Math.PI / 2);
+    const deck = new THREE.Mesh(deckGeo, roadMat);
+    deck.position.set(FREEWAY.nsX, 0.046, FREEWAY.ewZ);
+    deck.receiveShadow = true;
+    scene.add(deck);
+
+    // cloverleaf loop ramps
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.92, metalness: 0.04 });
+    const rampTex = T.asphaltTexture();
+    rampTex.repeat.set(4, 4);
+    const rampMatTex = new THREE.MeshStandardMaterial({ map: rampTex, color: 0x9a9692, roughness: 0.92 });
+    const addLoop = (cx, cz, r, thetaStart, thetaLength) => {
+      const geo = new THREE.RingGeometry(r - 3.6, r + 3.6, 26, 1, thetaStart, thetaLength);
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, rampMatTex);
+      m.position.set(cx, 0.041, cz);
+      m.receiveShadow = true;
+      scene.add(m);
+    };
+    const R1 = 30;
+    const R2 = 24;
+    addLoop(FREEWAY.nsX - R1, FREEWAY.ewZ - R1, R1, -Math.PI / 2, Math.PI / 2); // NW loop
+    addLoop(FREEWAY.nsX + FREEWAY.half + R1, FREEWAY.ewZ - R1, R1, Math.PI, Math.PI / 2); // NE loop
+    addLoop(FREEWAY.nsX - R2, FREEWAY.ewZ + FREEWAY.half + R2, R2, 0, Math.PI / 2); // SW loop
+    addLoop(FREEWAY.nsX + FREEWAY.half + R2, FREEWAY.ewZ + FREEWAY.half + R2, R2, -Math.PI / 2, Math.PI / 2); // SE loop
+
+    // concrete jersey barriers along the outside edges (with gaps at street connectors)
+    const barriers = [];
+    const addBarrierRun = (x1, z1, x2, z2) => {
+      if (Math.abs(x2 - x1) < 0.5 && Math.abs(z2 - z1) < 0.5) return;
+      barriers.push({ x: (x1 + x2) / 2, z: (z1 + z2) / 2, len: Math.hypot(x2 - x1, z2 - z1), alongX: Math.abs(x2 - x1) > Math.abs(z2 - z1) });
+    };
+    // west edge of the N-S freeway (gaps at every east-west city street)
+    let prev = FREEWAY.minZ + 2;
+    for (const rz of ROAD_Z) {
+      const gap = 10.6;
+      addBarrierRun(FREEWAY.nsX - FREEWAY.half - 0.4, prev, FREEWAY.nsX - FREEWAY.half - 0.4, rz - gap);
+      prev = rz + gap;
+    }
+    addBarrierRun(FREEWAY.nsX - FREEWAY.half - 0.4, prev, FREEWAY.nsX - FREEWAY.half - 0.4, FREEWAY.ewZ - FREEWAY.half - 0.5);
+    // east edge of the N-S freeway
+    addBarrierRun(FREEWAY.nsX + FREEWAY.half + 0.4, FREEWAY.minZ + 2, FREEWAY.nsX + FREEWAY.half + 0.4, FREEWAY.maxZ - 2);
+    // north edge of the E-W freeway (gaps at every north-south city street connector)
+    prev = FREEWAY.minX + 2;
+    for (const rx of ROAD_X) {
+      const gap = 10.6;
+      addBarrierRun(prev, FREEWAY.ewZ - FREEWAY.half - 0.4, rx - gap, FREEWAY.ewZ - FREEWAY.half - 0.4);
+      prev = rx + gap;
+    }
+    addBarrierRun(prev, FREEWAY.ewZ - FREEWAY.half - 0.4, FREEWAY.maxX - 2, FREEWAY.ewZ - FREEWAY.half - 0.4);
+    // south edge of the E-W freeway + end caps
+    addBarrierRun(FREEWAY.minX + 2, FREEWAY.ewZ + FREEWAY.half + 0.4, FREEWAY.maxX - 2, FREEWAY.ewZ + FREEWAY.half + 0.4);
+    addBarrierRun(FREEWAY.minX - 0.4, FREEWAY.ewZ - FREEWAY.half, FREEWAY.minX - 0.4, FREEWAY.ewZ + FREEWAY.half);
+    addBarrierRun(FREEWAY.nsX - FREEWAY.half, FREEWAY.minZ + 1, FREEWAY.nsX + FREEWAY.half, FREEWAY.minZ + 1);
+    // barriers inside the four interchange corners
+    addBarrierRun(FREEWAY.nsX - FREEWAY.half - 0.4, FREEWAY.ewZ + FREEWAY.half + 0.5, FREEWAY.nsX - FREEWAY.half - 0.4, FREEWAY.maxZ - 2);
+    addBarrierRun(FREEWAY.nsX + FREEWAY.half + 0.4, FREEWAY.ewZ + FREEWAY.half + 0.5, FREEWAY.nsX + FREEWAY.half + 0.4, FREEWAY.maxZ - 2);
+    addBarrierRun(FREEWAY.nsX + FREEWAY.half + 0.5, FREEWAY.ewZ - FREEWAY.half - 0.4, FREEWAY.maxX - 2, FREEWAY.ewZ - FREEWAY.half - 0.4);
+    addBarrierRun(FREEWAY.nsX + FREEWAY.half + 0.5, FREEWAY.ewZ + FREEWAY.half + 0.4, FREEWAY.maxX - 2, FREEWAY.ewZ + FREEWAY.half + 0.4);
+
+    const barrierGeo = new THREE.BoxGeometry(1, 1, 1);
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xa9a59c, roughness: 0.92 });
+    const barrierMesh = new THREE.InstancedMesh(barrierGeo, barrierMat, barriers.length);
+    barrierMesh.castShadow = true;
+    barrierMesh.receiveShadow = true;
+    barriers.forEach((b, i) => {
+      dummy.position.set(b.x, 0.5, b.z);
+      dummy.rotation.set(0, b.alongX ? 0 : Math.PI / 2, 0);
+      dummy.scale.set(b.len, 1.0, 0.55);
+      dummy.updateMatrix();
+      barrierMesh.setMatrixAt(i, dummy.matrix);
+    });
+    barrierMesh.instanceMatrix.needsUpdate = true;
+    scene.add(barrierMesh);
+    // solid concrete barriers so the freeway edges feel real
+    for (const b of barriers) {
+      if (b.alongX) addCollider(b.x, b.z, b.len / 2, 0.3);
+      else addCollider(b.x, b.z, 0.3, b.len / 2);
+    }
+
+    // overhead green freeway guide signs
+    const addGantry = (x, z, axis, text, sub, width = 26) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const postH = 8.4;
+      const span = FREEWAY.half * 2 + 3;
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x7c8086, roughness: 0.5, metalness: 0.6 });
+      const signMat = new THREE.MeshBasicMaterial({
+        map: T.signTexture({ text, sub, subColor: '#f2f4ee', w: 1024, h: 320, bg: '#0f6b3f', color: '#ffffff', border: '#f3f5ef', font: '900 128px "Arial Narrow", Impact, sans-serif' }),
+        toneMapped: true,
+      });
+      const boardMat = new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.6, metalness: 0.4 });
+      if (axis === 'z') {
+        for (const sx of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, postH, 10), postMat);
+          post.position.set(sx * span / 2, postH / 2, 0);
+          g.add(post);
+        }
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(span + 1, 0.42, 0.5), postMat);
+        truss.position.set(0, postH - 0.4, 0);
+        g.add(truss);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, width * 0.31 + 0.5, 0.22), boardMat);
+        board.position.set(0, postH - 2.4, 0);
+        g.add(board);
+        for (const s of [1, -1]) {
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.31), signMat);
+          face.position.set(0, postH - 2.4, s * 0.13);
+          if (s < 0) face.rotation.y = Math.PI;
+          g.add(face);
+        }
+      } else {
+        for (const sz of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, postH, 10), postMat);
+          post.position.set(0, postH / 2, sz * span / 2);
+          g.add(post);
+        }
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, span + 1), postMat);
+        truss.position.set(0, postH - 0.4, 0);
+        g.add(truss);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.22, width * 0.31 + 0.5, width + 0.5), boardMat);
+        board.position.set(0, postH - 2.4, 0);
+        g.add(board);
+        for (const s of [1, -1]) {
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 0.31), signMat);
+          face.position.set(s * 0.13, postH - 2.4, 0);
+          face.rotation.y = s * Math.PI / 2;
+          g.add(face);
+        }
+      }
+      scene.add(g);
+    };
+    addGantry(FREEWAY.nsX, -220, 'z', 'I-110  HARBOR FWY', 'DOWNTOWN LA  ·  SOUTH BAY', 24);
+    addGantry(FREEWAY.nsX, 260, 'z', 'I-110  NORTH', 'DOWNTOWN  ·  HOLLYWOOD', 23);
+    addGantry(250, FREEWAY.ewZ, 'x', 'I-10  SANTA MONICA FWY', 'SANTA MONICA  ←  →  DOWNTOWN LA', 25);
+    addGantry(-90, FREEWAY.ewZ, 'x', 'I-10  WEST', 'SANTA MONICA  ·  VENICE', 22);
+    addGantry(FREEWAY.nsX + FREEWAY.half + 41, 594 - FREEWAY.half - 34, 'x', 'EXIT 14  ·  LA LIVE', 'CITY CENTER', 20);
+    void rampMat;
+  }
 
   // ------------------------------------------------------------ sidewalk blocks
   const sidewalkTex = T.sidewalkTexture();
@@ -509,6 +696,7 @@ export function buildWorld(scene, renderer, quality = { shadow: 2048 }) {
 
   // hero block keys
   const HERO = {
+    '0,4': 'dealer',
     '4,1': 'capitol',
     '8,1': 'usbank',
     '7,2': 'wilshire',
@@ -926,6 +1114,264 @@ export function buildWorld(scene, renderer, quality = { shadow: 2048 }) {
       sofiSignFront.rotation.y = 0;
       scene.add(sofiSignFront);
       void brng;
+      return;
+    }
+
+    if (hero === 'dealer') {
+      // Sunset Motors flagship showroom on Santa Monica Blvd — a glass
+      // pavilion with lit turntables, forecourt stock and a rooftop sign.
+      const sx = cx + 4;
+      const sz = cz + 23;
+      const show = new THREE.Group();
+      show.position.set(sx, 0, sz);
+      scene.add(show);
+      const W = 58;
+      const D = 18;
+      const baseY = GROUND_Y + 0.36;
+      const wallH = 7.8;
+      const ceilingY = baseY + wallH;
+      const floorTop = baseY;
+
+      const showFloorMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: 0.28, metalness: 0.3, envMapIntensity: 0.9 });
+      const showWallMat = new THREE.MeshStandardMaterial({ color: 0x25282d, roughness: 0.55, metalness: 0.35 });
+      const showWhiteMat = new THREE.MeshStandardMaterial({ color: 0xece7dc, roughness: 0.45, metalness: 0.2 });
+      const showGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x9ed2e2, roughness: 0.04, metalness: 0.2, clearcoat: 1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.3 });
+      const showLightMat = new THREE.MeshBasicMaterial({ color: 0xfff1d6, toneMapped: false });
+      const showGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a545, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.2 });
+      const showTrimMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.6 });
+      const showConcreteMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a7, roughness: 0.9, metalness: 0.05 });
+
+      // polished floor slab + forecourt apron
+      const showFloor = new THREE.Mesh(new RoundedBoxGeometry(W, 0.36, D, 2, 0.08), showFloorMat);
+      showFloor.position.set(0, GROUND_Y + 0.18, 0);
+      showFloor.receiveShadow = true;
+      show.add(showFloor);
+
+      const apron = new THREE.Mesh(new RoundedBoxGeometry(W + 6, 0.12, 9.2, 2, 0.06), showConcreteMat);
+      apron.position.set(0, GROUND_Y + 0.06, D / 2 + 4.7);
+      apron.receiveShadow = true;
+      show.add(apron);
+      const apronLineMat = new THREE.MeshBasicMaterial({ color: 0xffcf7a, transparent: true, opacity: 0.55, toneMapped: true });
+      for (const lx of [-27.2, 27.2]) {
+        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 8.6), apronLineMat);
+        stripe.rotation.x = -Math.PI / 2;
+        stripe.position.set(lx, GROUND_Y + 0.125, D / 2 + 4.7);
+        show.add(stripe);
+      }
+
+      // back + side walls
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, wallH, 0.5), showWallMat);
+      backWall.position.set(0, baseY + wallH / 2, -D / 2 + 0.25);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      show.add(backWall);
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, wallH, D), showWallMat);
+        wall.position.set(side * (W / 2 - 0.25), baseY + wallH / 2, 0);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        show.add(wall);
+        // warm vertical accent strip on the side wall
+        const accent = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH - 1.2, 0.22), showGoldMat);
+        accent.position.set(side * (W / 2 - 0.02), baseY + wallH / 2, D / 2 - 0.8);
+        show.add(accent);
+      }
+
+      // illuminated brand band across the back wall
+      const ledTex = T.ledBandTexture('SUNSET MOTORS  ·  SPORTS  ·  LUXURY  ·  CLASSIC  ·  ELECTRIC  ·  EMERGENCY  ·  ');
+      const ledBand = new THREE.Mesh(
+        new THREE.PlaneGeometry(W - 8, 1.15),
+        new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false }),
+      );
+      ledBand.position.set(0, baseY + wallH - 1.25, -D / 2 + 0.52);
+      show.add(ledBand);
+
+      // rear showcase panels with warm graphic panels
+      for (let k = -2; k <= 2; k++) {
+        const panel = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.2, 3.0),
+          new THREE.MeshStandardMaterial({ color: k % 2 ? 0x1c2f42 : 0x3a2418, emissive: k % 2 ? 0x16314a : 0x4a2710, emissiveIntensity: 0.9, roughness: 0.5 }),
+        );
+        panel.position.set(k * 9.5, baseY + 3.4, -D / 2 + 0.52);
+        show.add(panel);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.3, 0.08), showGoldMat);
+        frame.position.set(k * 9.5, baseY + 3.4, -D / 2 + 0.47);
+        show.add(frame);
+      }
+
+      // structural columns, ceiling light coffers and the roof slab
+      for (const px of [-W / 2 + 2.2, -W / 6, W / 6, W / 2 - 2.2]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, wallH, 0.9), showWhiteMat);
+        col.position.set(px, baseY + wallH / 2, -D / 2 + 2.0);
+        col.castShadow = true;
+        show.add(col);
+      }
+      for (let k = -3; k <= 3; k++) {
+        const light = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.1, 1.1), showLightMat);
+        light.position.set(k * 7.8, ceilingY - 0.12, 0.5);
+        show.add(light);
+        const halo = new THREE.Mesh(
+          new THREE.BoxGeometry(6.2, 0.06, 1.9),
+          new THREE.MeshBasicMaterial({ color: 0xffddb0, transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false }),
+        );
+        halo.position.copy(light.position).setY(ceilingY - 0.02);
+        show.add(halo);
+      }
+      // showroom fill lights
+      for (const lx of [-19, 0, 19]) {
+        const lamp = new THREE.PointLight(0xffe0b4, 26, 26, 1.8);
+        lamp.position.set(lx, baseY + 6.2, 1.0);
+        show.add(lamp);
+      }
+
+      const roofSlab = new THREE.Mesh(new RoundedBoxGeometry(W + 2.4, 0.8, D + 2.2, 2, 0.16), showWhiteMat);
+      roofSlab.position.set(0, ceilingY + 0.4, 0.1);
+      roofSlab.castShadow = true;
+      roofSlab.receiveShadow = true;
+      show.add(roofSlab);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(W + 2.6, 0.28, D + 2.4), showTrimMat);
+      cornice.position.set(0, ceilingY + 0.84, 0.1);
+      show.add(cornice);
+
+      // full-height glass curtain wall with slim dark mullions + gold sill
+      const curtain = new THREE.Mesh(new THREE.PlaneGeometry(W - 1.0, wallH - 0.5), showGlassMat);
+      curtain.position.set(0, baseY + (wallH - 0.5) / 2 + 0.1, D / 2 - 0.02);
+      show.add(curtain);
+      const mullionCount = 11;
+      for (let k = 0; k <= mullionCount; k++) {
+        const mx = -W / 2 + 0.5 + (k / mullionCount) * (W - 1);
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.15, wallH, 0.24), showTrimMat);
+        mullion.position.set(mx, baseY + wallH / 2, D / 2 - 0.02);
+        show.add(mullion);
+      }
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(W, 0.18, 0.26), showTrimMat);
+      transom.position.set(0, baseY + 3.1, D / 2 - 0.02);
+      show.add(transom);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(W, 0.32, 0.34), showGoldMat);
+      sill.position.set(0, baseY + 0.16, D / 2 - 0.02);
+      show.add(sill);
+      const headBeam = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.42, 0.5), showTrimMat);
+      headBeam.position.set(0, ceilingY - 0.2, D / 2 - 0.02);
+      show.add(headBeam);
+
+      // glass entrance doors in the middle
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x14232e, roughness: 0.12, metalness: 0.6, envMapIntensity: 1.2 });
+      for (const dx of [-0.78, 0.78]) {
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.75, 0.08), doorMat);
+        door.position.set(dx, baseY + 1.4, D / 2 + 0.04);
+        show.add(door);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.1), showGoldMat);
+        handle.position.set(dx * 0.82, baseY + 1.35, D / 2 + 0.13);
+        show.add(handle);
+      }
+
+      // rooftop marquee sign facing Santa Monica Blvd
+      const marqueeY = ceilingY + 2.55;
+      const marqueeFrame = new THREE.Mesh(new THREE.BoxGeometry(36.4, 4.2, 0.6), showTrimMat);
+      marqueeFrame.position.set(0, marqueeY, D / 2 + 0.9);
+      marqueeFrame.castShadow = true;
+      show.add(marqueeFrame);
+      const marqueeTex = T.signTexture({
+        text: 'SUNSET MOTORS', sub: 'LOS ANGELES  ·  NEW & PRE-OWNED  ·  TEST DRIVES DAILY',
+        w: 1536, h: 208, bg: '#0c0f14', color: '#fff7e8', border: '#ffb347', subColor: '#ffc45c',
+        font: '900 124px "Arial Narrow", Impact, sans-serif',
+      });
+      const marqueeMat = new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: true });
+      for (const faceZ of [1, -1]) {
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(35.4, 3.5), marqueeMat);
+        face.position.set(0, marqueeY, D / 2 + 0.9 + faceZ * 0.33);
+        if (faceZ < 0) face.rotation.y = Math.PI;
+        show.add(face);
+      }
+      for (const bx of [-14, -7, 0, 7, 14]) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.22), new THREE.MeshBasicMaterial({ color: 0xffe3b0, toneMapped: false }));
+        lamp.position.set(bx, marqueeY + 2.22, D / 2 + 1.5);
+        show.add(lamp);
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.2, 0.14), showTrimMat);
+        strut.position.set(bx, ceilingY + 1.1, D / 2 + 1.45);
+        show.add(strut);
+      }
+
+      // interior turntables + display cars
+      const turntableMat = new THREE.MeshStandardMaterial({ color: 0x1f2329, roughness: 0.22, metalness: 0.65, envMapIntensity: 1.0 });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc465, toneMapped: false });
+      const placeCar = (type, color, x, y, z, rotY) => {
+        const car = createTrafficCar(type, color);
+        car.root.position.set(x, y, z);
+        car.root.rotation.y = rotY;
+        show.add(car.root);
+        return car;
+      };
+      const indoor = [
+        { type: 'sports', color: '#e9e7e2', x: -19.2, rot: -0.55 },
+        { type: 'luxury', color: '#c9a24b', x: 0, rot: 0.18 },
+        { type: 'classic', color: '#2f5d46', x: 19.2, rot: 0.55 },
+      ];
+      for (const item of indoor) {
+        const table = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.7, 0.22, 36), turntableMat);
+        table.position.set(item.x, floorTop + 0.11, 1.6);
+        table.receiveShadow = true;
+        show.add(table);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(3.52, 0.06, 6, 46), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(item.x, floorTop + 0.235, 1.6);
+        show.add(ring);
+        placeCar(item.type, item.color, item.x, floorTop + 0.23, 1.6, item.rot);
+      }
+
+      // forecourt stock parked nose-to-tail along the glass frontage
+      const outdoor = [
+        { type: 'suv', color: '#f2efe8', x: -23.8, rot: Math.PI / 2 },
+        { type: 'pickup', color: '#1478ff', x: -16.7, rot: Math.PI / 2 },
+        { type: 'taxi', color: '#f2b632', x: -9.7, rot: Math.PI / 2 },
+        { type: 'police', color: '#14161b', x: -2.9, rot: Math.PI / 2 },
+        { type: 'rickshaw', color: '#9ccf37', x: 2.6, rot: Math.PI / 2 },
+        { type: 'bus', color: '#c92a22', x: 13.6, rot: Math.PI / 2 },
+        { type: 'van', color: '#2f5d46', x: 23.2, rot: Math.PI / 2 },
+      ];
+      for (const item of outdoor) {
+        placeCar(item.type, item.color, item.x, GROUND_Y + 0.12, D / 2 + 4.7, item.rot);
+      }
+      // glowing bollards along the forecourt edge
+      for (const bx of [-27, -18, -9, 0, 9, 18, 27]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.95, 10), showTrimMat);
+        post.position.set(bx, GROUND_Y + 0.48, D / 2 + 9.0);
+        show.add(post);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), ringMat);
+        cap.position.set(bx, GROUND_Y + 1.0, D / 2 + 9.0);
+        show.add(cap);
+      }
+
+      // roadside pylon sign
+      const pylon = new THREE.Group();
+      pylon.position.set(-W / 2 - 2.0, 0, D / 2 + 2.6);
+      for (const px of [-1.1, 1.1]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8.8, 10), showTrimMat);
+        pole.position.set(px, 4.4, 0);
+        pole.castShadow = true;
+        pylon.add(pole);
+      }
+      const pylonBoard = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.0, 0.34), showTrimMat);
+      pylonBoard.position.set(0, 8.1, 0);
+      pylonBoard.castShadow = true;
+      pylon.add(pylonBoard);
+      const pylonFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.9, 2.7),
+        new THREE.MeshBasicMaterial({
+          map: T.signTexture({
+            text: 'SUNSET', sub: 'MOTORS · LA', w: 512, h: 288, bg: '#0c0f14', color: '#ffc45c', border: '#ffb347', subColor: '#fff4de',
+            font: '900 148px "Arial Narrow", Impact, sans-serif',
+          }),
+          toneMapped: true,
+        }),
+      );
+      pylonFace.position.set(0, 8.1, 0.18);
+      pylon.add(pylonFace);
+      show.add(pylon);
+
+      addCollider(sx, sz, W / 2, D / 2);
+      addCollider(sx - W / 2 - 2.0, sz + D / 2 + 2.6, 2.4, 0.5);
+      return;
     }
   }
 

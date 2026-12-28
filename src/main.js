@@ -12,11 +12,13 @@ import './style.css';
 import * as THREE from 'three';
 import {
   ROAD_X, ROAD_Z, ROAD_HALF, SPAWN, LANDMARKS, PAINTS, QUALITY, WORLD,
-  PIER_Z, PIER_START, COAST_X, SHORE_X, districtAt,
+  PIER_Z, PIER_START, COAST_X, SHORE_X, districtAt, FREEWAY, DEALERSHIP,
+  VEHICLES, VEHICLE_MAP,
 } from './data.js';
 import { buildWorld } from './world.js';
-import { createHeroCar } from './car.js';
+import { createHeroCar, createTrafficCar } from './car.js';
 import { CarPhysics, TrafficSystem, CAR } from './physics.js';
+import { createPeopleSystem } from './people.js';
 import { GameAudio } from './audio.js';
 import { smokeTexture } from './textures.js';
 
@@ -49,6 +51,8 @@ const DEFAULT_SETTINGS = {
   score: 0,
   discovered: [],
   bonus: false,
+  owned: ['sunset-gt'],
+  activeVehicle: 'sunset-gt',
 };
 
 function loadData() {
@@ -66,6 +70,10 @@ function loadData() {
     data.score = Number(data.score) || 0;
     data.audio = data.audio !== false;
     data.bonus = Boolean(data.bonus);
+    if (!Array.isArray(data.owned)) data.owned = ['sunset-gt'];
+    data.owned = [...new Set(data.owned.filter((id) => VEHICLE_MAP[id]))];
+    if (!data.owned.includes('sunset-gt')) data.owned.unshift('sunset-gt');
+    if (!VEHICLE_MAP[data.activeVehicle] || !data.owned.includes(data.activeVehicle)) data.activeVehicle = 'sunset-gt';
     return data;
   } catch (e) {
     return { ...DEFAULT_SETTINGS, discovered: [] };
@@ -78,6 +86,8 @@ const settings = {
   paint: saved.paint,
   quality: saved.quality,
   audio: saved.audio,
+  owned: [...saved.owned],
+  activeVehicle: saved.activeVehicle,
 };
 const progress = {
   bestDrift: saved.bestDrift,
@@ -90,6 +100,7 @@ function saveData() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       ...settings,
+      owned: [...settings.owned],
       bestDrift: progress.bestDrift,
       score: progress.score,
       discovered: [...progress.discovered],
@@ -104,9 +115,18 @@ function saveData() {
 
 let state = 'loading'; // loading | landing | playing
 const modalStack = [];
-const MODAL_IDS = { settings: 'settings-overlay', pause: 'pause-overlay', map: 'map-overlay' };
+const MODAL_IDS = {
+  settings: 'settings-overlay',
+  pause: 'pause-overlay',
+  map: 'map-overlay',
+  dealership: 'dealer-overlay',
+};
 
-let renderer, scene, camera, world, heroCar, traffic, physics, audio;
+let renderer, scene, camera, world, heroCar, traffic, physics, audio, people;
+let currentVehicle = null;
+const vehicleCache = new Map();
+let dealerFilter = 'all';
+let dealerNear = false;
 let elapsed = 0;
 let modalPausedTick = 0;
 
@@ -319,6 +339,15 @@ window.addEventListener('keydown', (e) => {
         else if (modalStack.length === 0) openModal('map');
       }
       break;
+    case 'KeyB':
+      if (state === 'playing') {
+        if (modalStack.includes('dealership')) closeModal('dealership');
+        else if (modalStack.length === 0) openModal('dealership');
+      }
+      break;
+    case 'KeyE':
+      if (state === 'playing' && modalStack.length === 0 && dealerNear) openModal('dealership');
+      break;
     case 'Escape':
       if (modalStack.length > 0) closeModal();
       else if (state === 'playing') openModal('pause');
@@ -358,13 +387,15 @@ document.addEventListener('visibilitychange', () => {
 
 function openModal(name) {
   if (modalStack.includes(name)) return;
-  if ((name === 'pause' || name === 'map') && state !== 'playing') return;
+  if ((name === 'pause' || name === 'map' || name === 'dealership') && state !== 'playing') return;
   modalStack.push(name);
   const el = $(MODAL_IDS[name]);
   if (el) el.classList.remove('hidden');
   if (name === 'pause') updatePauseCopy();
   if (name === 'map') drawBigMap();
+  if (name === 'dealership') renderDealer();
   clearAllInput();
+  updateDealerPrompt();
 }
 
 function closeModal(name) {
@@ -376,6 +407,7 @@ function closeModal(name) {
   const el = $(MODAL_IDS[closing]);
   if (el) el.classList.add('hidden');
   if (closing === 'settings') syncSettingsUI();
+  updateDealerPrompt();
 }
 
 function closeAllModals() {
@@ -385,10 +417,18 @@ function closeAllModals() {
   });
   modalStack.length = 0;
   syncSettingsUI();
+  updateDealerPrompt();
+}
+
+function updateDealerPrompt() {
+  const el = $('dealer-prompt');
+  if (!el) return;
+  const show = state === 'playing' && modalStack.length === 0 && dealerNear;
+  el.classList.toggle('hidden', !show);
 }
 
 function isSimActive() {
-  return state === 'playing' && !modalStack.some((m) => m === 'pause' || m === 'map');
+  return state === 'playing' && !modalStack.some((m) => m === 'pause' || m === 'map' || m === 'dealership');
 }
 
 function updatePauseCopy() {
@@ -412,6 +452,9 @@ $('settings-done').addEventListener('click', () => closeModal('settings'));
 $('pause-btn').addEventListener('click', () => { if (state === 'playing') openModal('pause'); });
 $('resume-btn').addEventListener('click', () => closeModal('pause'));
 $('map-btn').addEventListener('click', () => { if (state === 'playing') openModal('map'); });
+$('dealer-btn').addEventListener('click', () => { if (state === 'playing') openModal('dealership'); });
+$('dealer-prompt').addEventListener('click', () => { if (state === 'playing') openModal('dealership'); });
+$('dealer-done').addEventListener('click', () => closeModal('dealership'));
 $('restart-btn').addEventListener('click', () => {
   resetProgress();
   closeAllModals();
@@ -455,9 +498,211 @@ function setPaint(id, silent = false) {
   const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
   settings.paint = p.id;
   heroCar?.setPaint(p.hex);
+  if (currentVehicle) currentVehicle.paintHex = p.hex;
   document.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('active', s.dataset.paint === p.id));
   $('paint-name').textContent = p.name;
+  if (modalStack.includes('dealership')) renderDealer();
   if (!silent) saveData();
+}
+
+// ---------------------------------------------------------------- vehicles & dealership
+
+function paintHexFor(paintId) {
+  return (PAINTS.find((p) => p.id === paintId) || PAINTS[0]).hex;
+}
+
+function paintNameFor(paintId) {
+  return (PAINTS.find((p) => p.id === paintId) || PAINTS[0]).name;
+}
+
+function vehicleSpanExtra() {
+  const len = currentVehicle?.def?.len ?? 4.4;
+  return Math.max(0, (len - 4.4) * 0.85);
+}
+
+function getVehicleEntry(id) {
+  let entry = vehicleCache.get(id);
+  if (!entry) {
+    const def = VEHICLE_MAP[id] || VEHICLES[0];
+    const hex = paintHexFor(settings.paint);
+    const model = def.type === 'hero' ? createHeroCar(hex) : createTrafficCar(def.type, hex);
+    model.root.visible = false;
+    model.root.position.set(SPAWN.x, 0.04, SPAWN.z);
+    model.root.rotation.y = SPAWN.heading;
+    scene.add(model.root);
+    entry = {
+      id: def.id,
+      def,
+      model,
+      radius: model.def?.collRadius || 2.45,
+      paintHex: hex,
+    };
+    vehicleCache.set(id, entry);
+  }
+  return entry;
+}
+
+function equipVehicle(id, { silent = false, announce = false } = {}) {
+  const def = VEHICLE_MAP[id];
+  if (!def || !settings.owned.includes(id) || !physics) return false;
+  const entry = getVehicleEntry(id);
+  const hex = paintHexFor(settings.paint);
+  if (currentVehicle && currentVehicle.id !== id) {
+    currentVehicle.model.root.visible = false;
+  }
+  entry.model.setPaint(hex);
+  entry.paintHex = hex;
+  entry.model.root.visible = true;
+  entry.model.root.position.set(physics.x, 0.04, physics.z);
+  entry.model.root.rotation.y = physics.heading;
+  currentVehicle = entry;
+  heroCar = entry.model;
+  settings.activeVehicle = id;
+  physics.configure({ speedMph: def.speed, accel: def.accel, collRadius: entry.radius });
+  // keep the chase camera sensible when swapping between supercars and buses
+  if (!silent) {
+    const fx = Math.sin(physics.heading);
+    const fz = Math.cos(physics.heading);
+    const dist = 8.4 + vehicleSpanExtra();
+    camPos.set(physics.x - fx * dist, 3.5 + vehicleSpanExtra() * 0.3, physics.z - fz * dist);
+    camLook.set(physics.x + fx * 3, 1.05, physics.z + fz * 3);
+  }
+  if (!silent) saveData();
+  if (announce) toast('NOW DRIVING', def.name, def.klass);
+  refreshHud(true);
+  return true;
+}
+
+function showDealerDenied(id) {
+  const card = document.querySelector(`.vehicle-card[data-id="${id}"]`);
+  if (!card) return;
+  card.classList.remove('denied');
+  void card.offsetWidth;
+  card.classList.add('denied');
+}
+
+function buyOrEquipVehicle(id) {
+  const def = VEHICLE_MAP[id];
+  if (!def || !physics) return false;
+  const owned = settings.owned.includes(id);
+  if (!owned) {
+    if (progress.score < def.price) {
+      const short = def.price - progress.score;
+      audio?.chime(false);
+      toast('SUNSET MOTORS', `Need $${formatNumber(short)} more for the ${def.name}`, '');
+      showDealerDenied(id);
+      return false;
+    }
+    progress.score -= def.price;
+    settings.owned.push(id);
+    equipVehicle(id, { silent: true, announce: false });
+    saveData();
+    renderDealer();
+    refreshHud(true);
+    updatePauseCopy();
+    audio?.chime(true);
+    flashScreen(0.22);
+    toast('KEYS HANDED OVER', def.name, `-$${formatNumber(def.price)}`);
+    closeModal('dealership');
+    return true;
+  }
+  if (settings.activeVehicle !== id) {
+    equipVehicle(id, { silent: false, announce: true });
+  }
+  renderDealer();
+  closeModal('dealership');
+  return true;
+}
+
+function renderDealerFilters() {
+  const row = $('dealer-filters');
+  if (!row) return;
+  const classes = [];
+  for (const v of VEHICLES) if (!classes.includes(v.klass)) classes.push(v.klass);
+  const filters = [
+    { id: 'all', label: 'All Rides' },
+    { id: 'owned', label: 'My Garage' },
+    ...classes.map((c) => ({ id: c, label: c })),
+  ];
+  if (!filters.some((f) => f.id === dealerFilter)) dealerFilter = 'all';
+  row.innerHTML = filters.map((f) => {
+    const count = f.id === 'all'
+      ? VEHICLES.length
+      : f.id === 'owned'
+        ? settings.owned.length
+        : VEHICLES.filter((v) => v.klass === f.id).length;
+    return `<button type="button" class="dealer-chip${dealerFilter === f.id ? ' active' : ''}" data-filter="${f.id}" role="tab" aria-selected="${dealerFilter === f.id}">${f.label}<span>${count}</span></button>`;
+  }).join('');
+}
+
+function renderDealer() {
+  if (!$('dealer-overlay')) return;
+  $('dealer-balance').textContent = `$${formatNumber(progress.score)}`;
+  $('dealer-owned').textContent = `${settings.owned.length} / ${VEHICLES.length} owned`;
+  renderDealerFilters();
+  const grid = $('dealer-grid');
+  const list = VEHICLES.filter((v) => {
+    if (dealerFilter === 'all') return true;
+    if (dealerFilter === 'owned') return settings.owned.includes(v.id);
+    return v.klass === dealerFilter;
+  });
+  grid.innerHTML = list.map((v) => {
+    const owned = settings.owned.includes(v.id);
+    const active = settings.activeVehicle === v.id;
+    const canAfford = progress.score >= v.price;
+    const hex = paintHexFor(v.paint);
+    const stateLabel = active ? 'DRIVING' : owned ? 'OWNED' : canAfford ? 'AVAILABLE' : 'LOCKED';
+    const stateCls = active ? 'active' : owned ? 'owned' : canAfford ? 'available' : 'locked';
+    const actionLabel = active ? 'Driving' : owned ? 'Drive' : canAfford ? 'Buy & Drive' : `Need $${formatNumber(v.price - progress.score)}`;
+    return `
+      <article class="vehicle-card${active ? ' is-active' : ''}${owned ? ' is-owned' : ''}${!owned && !canAfford ? ' is-locked' : ''}" data-id="${v.id}">
+        <div class="vehicle-visual" style="--vehicle-paint:${hex}">
+          <span class="vehicle-class">${v.klass}</span>
+          <span class="vehicle-paint">${paintNameFor(v.paint)}</span>
+          <svg class="vehicle-art" viewBox="0 0 180 62" aria-hidden="true">
+            <path d="M8 42c1-8 5-12 14-14l16-2 12-11c5-4 12-6 22-6h28c10 0 18 3 24 9l9 9 22 4c7 1 11 5 11 11v4c0 3-2 5-5 5h-12a13 13 0 0 0-26 0H62a13 13 0 0 0-26 0H13c-3 0-5-2-5-5Z" fill="var(--vehicle-paint)" stroke="rgba(0,0,0,0.35)" stroke-width="2"/>
+            <path d="M56 25l9-8c4-3 9-4 16-4h13v13H56Zm44-12h13c8 0 14 2 18 7l5 5H100Z" fill="rgba(140,205,230,0.55)"/>
+            <circle cx="49" cy="46" r="10" fill="#121418" stroke="#aeb4bc" stroke-width="3"/>
+            <circle cx="49" cy="46" r="4" fill="#8b9199"/>
+            <circle cx="131" cy="46" r="10" fill="#121418" stroke="#aeb4bc" stroke-width="3"/>
+            <circle cx="131" cy="46" r="4" fill="#8b9199"/>
+          </svg>
+        </div>
+        <div class="vehicle-body">
+          <div class="vehicle-title-row">
+            <h3>${v.name}</h3>
+            <span class="vehicle-state ${stateCls}">${stateLabel}</span>
+          </div>
+          <p>${v.blurb}</p>
+          <div class="vehicle-stats">
+            <div><span>TOP SPEED</span><b>${v.speed} MPH</b><i><u style="width:${clamp((v.speed / 175) * 100, 12, 100)}%"></u></i></div>
+            <div><span>ACCELERATION</span><b>${Math.round(v.accel * 100)}%</b><i><u style="width:${clamp((v.accel / 1.1) * 100, 12, 100)}%"></u></i></div>
+          </div>
+        </div>
+        <div class="vehicle-buy-row">
+          <span class="vehicle-price">${owned ? (active ? 'In your garage' : 'Owned') : `$${formatNumber(v.price)}`}</span>
+          <button class="vehicle-btn${active ? ' is-active' : owned ? ' is-owned' : ' is-buy'}" type="button" data-vehicle-action="select" data-id="${v.id}" ${active ? 'disabled' : ''}>${actionLabel}</button>
+        </div>
+      </article>`;
+  }).join('');
+  if (!list.length) {
+    grid.innerHTML = '<div class="dealer-empty">No vehicles in this category yet — check another tab.</div>';
+  }
+}
+
+if ($('dealer-filters')) {
+  $('dealer-filters').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    dealerFilter = btn.dataset.filter;
+    renderDealer();
+  });
+  $('dealer-grid').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-vehicle-action]');
+    if (!btn) return;
+    audio?.init();
+    buyOrEquipVehicle(btn.dataset.id);
+  });
 }
 
 function setSteer(mode, silent = false) {
@@ -567,7 +812,8 @@ function startRun(restart) {
   // snap chase camera behind the car
   const fx = Math.sin(physics.heading);
   const fz = Math.cos(physics.heading);
-  camPos.set(physics.x - fx * 8.4, 3.5, physics.z - fz * 8.4);
+  const startDist = 8.4 + vehicleSpanExtra();
+  camPos.set(physics.x - fx * startDist, 3.5 + vehicleSpanExtra() * 0.3, physics.z - fz * startDist);
   camLook.set(physics.x + fx * 3, 1.05, physics.z + fz * 3);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
@@ -639,7 +885,8 @@ function resetToRoad() {
   resetDriftState();
   const fx = Math.sin(physics.heading);
   const fz = Math.cos(physics.heading);
-  camPos.set(physics.x - fx * 8.4, 3.5, physics.z - fz * 8.4);
+  const resetDist = 8.4 + vehicleSpanExtra();
+  camPos.set(physics.x - fx * resetDist, 3.5 + vehicleSpanExtra() * 0.3, physics.z - fz * resetDist);
   camLook.set(physics.x + fx * 3, 1.05, physics.z + fz * 3);
   toast('TOW TRUCK', 'Back on the road', '');
 }
@@ -1441,8 +1688,9 @@ function updateChaseCamera(dt) {
   const fx = Math.sin(physics.heading);
   const fz = Math.cos(physics.heading);
   const speedF = clamp(physics.speedMs / 60, 0, 1);
-  const dist = 8.5 + speedF * 2.3;
-  const height = 3.35 + speedF * 0.45;
+  const span = vehicleSpanExtra();
+  const dist = 8.5 + span + speedF * 2.3;
+  const height = 3.35 + span * 0.3 + speedF * 0.45;
   let bx = -fx;
   let bz = -fz;
   if (physics.speedMs > 5) {
@@ -1459,15 +1707,15 @@ function updateChaseCamera(dt) {
   tmpV.set(physics.x + bx * dist, height, physics.z + bz * dist);
   // don't put the camera inside a building
   if (pointBlocked(tmpV.x, tmpV.z, 0.7)) {
-    tmpV.set(physics.x + bx * 4.4, 4.9, physics.z + bz * 4.4);
+    tmpV.set(physics.x + bx * (4.4 + span * 0.5), 4.9 + span * 0.25, physics.z + bz * (4.4 + span * 0.5));
   }
   const posRate = 1 - Math.exp(-dt * (physics.isDrifting ? 4.2 : 5.2));
   camPos.lerp(tmpV, posRate);
   // keep the camera above the road
   if (camPos.y < 1.5) camPos.y = 1.5;
 
-  const lookAhead = 2.6 + speedF * 4.8;
-  tmpV2.set(physics.x + fx * lookAhead, 1.08, physics.z + fz * lookAhead);
+  const lookAhead = 2.6 + span * 0.35 + speedF * 4.8;
+  tmpV2.set(physics.x + fx * lookAhead, 1.08 + span * 0.08, physics.z + fz * lookAhead);
   camLook.lerp(tmpV2, 1 - Math.exp(-dt * 6.5));
 
   camera.position.copy(camPos);
@@ -1506,8 +1754,9 @@ function stepSimulation(dt) {
 
   const input = readInput();
   physics.step(dt, input, world.colliders);
-  traffic.update(dt, physics, physics.speedMs);
+  traffic.update(dt, physics, physics.speedMs, elapsed);
   const hit = traffic.collidePlayer(physics);
+  people?.update(dt, elapsed, physics, physics.speedMs);
   if (hit > 0 || physics.collided) {
     // recompute after collision adjustments
     const fx = Math.sin(physics.heading);
@@ -1553,6 +1802,7 @@ function stepSimulation(dt) {
     pitch,
     braking: physics.braking,
     dt,
+    elapsed,
   });
 
   // steering wheel rotor follows the actual steering angle
@@ -1567,7 +1817,7 @@ function stepSimulation(dt) {
   updateSmoke(dt);
 
   // audio
-  const rpmAudio = clamp(0.2 + (Math.abs(physics.vLong) / CAR.maxSpeed) * 0.7 + physics.throttle * 0.15, 0, 1);
+  const rpmAudio = clamp(0.2 + (Math.abs(physics.vLong) / Math.max(18, physics.maxSpeed)) * 0.7 + physics.throttle * 0.15, 0, 1);
   audio?.update({
     rpm: rpmAudio,
     throttle: physics.throttle,
@@ -1579,6 +1829,8 @@ function stepSimulation(dt) {
   });
 
   // HUD + map
+  dealerNear = Math.hypot(physics.x - DEALERSHIP.x, physics.z - DEALERSHIP.z) < 32;
+  updateDealerPrompt();
   updateHud(dt);
   modalPausedTick += dt;
   if (modalPausedTick > 0.25) {
@@ -1590,10 +1842,11 @@ function stepSimulation(dt) {
 
 function stepAttract(dt) {
   elapsed += dt;
-  traffic.update(dt, { x: SPAWN.x, z: SPAWN.z }, 0);
+  traffic.update(dt, { x: SPAWN.x, z: SPAWN.z }, 0, elapsed);
+  people?.update(dt, elapsed, { x: SPAWN.x, z: SPAWN.z }, 0);
   heroCar.root.position.set(SPAWN.x, 0.04, SPAWN.z);
   heroCar.root.rotation.y = SPAWN.heading;
-  heroCar.updateVisual({ speed: 0, steer: 0, roll: 0, pitch: 0, braking: false, dt });
+  heroCar.updateVisual({ speed: 0, steer: 0, roll: 0, pitch: 0, braking: false, dt, elapsed });
   world.update(dt, elapsed, { x: SPAWN.x, z: SPAWN.z });
   updateSmoke(dt);
   audio?.update({ active: false, dt });
@@ -1610,18 +1863,19 @@ async function boot() {
     await nextFrame();
 
     world = buildWorld(scene, renderer, QUALITY[settings.quality] || QUALITY.high);
-    loadingText.textContent = 'Handing over the keys…';
+    loadingText.textContent = 'Filling the sidewalks and showroom…';
     await nextFrame();
-
-    heroCar = createHeroCar(PAINTS.find((p) => p.id === settings.paint)?.hex || PAINTS[0].hex);
-    heroCar.root.position.set(SPAWN.x, 0.04, SPAWN.z);
-    heroCar.root.rotation.y = SPAWN.heading;
-    scene.add(heroCar.root);
 
     traffic = new TrafficSystem(scene);
     physics = new CarPhysics(SPAWN);
+    people = createPeopleSystem(scene);
     audio = new GameAudio();
     initSmoke();
+    if (!equipVehicle(settings.activeVehicle, { silent: true })) {
+      equipVehicle('sunset-gt', { silent: true });
+    }
+    loadingText.textContent = 'Handing over the keys…';
+    await nextFrame();
 
     // restore collected landmarks
     for (const g of world.landmarkGroups) {
@@ -1717,7 +1971,8 @@ window.__sunsetDrive = {
     physics.speedMph = 0;
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    camPos.set(x - fx * 8.5, 3.5, z - fz * 8.5);
+    const dist = 8.5 + vehicleSpanExtra();
+    camPos.set(x - fx * dist, 3.5 + vehicleSpanExtra() * 0.3, z - fz * dist);
     camLook.set(x + fx * 3, 1.05, z + fz * 3);
     camera.position.copy(camPos);
     camera.lookAt(camLook);

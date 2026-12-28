@@ -1513,3 +1513,182 @@ export function glowTexture(color = '#ffd27a') {
   x.fillRect(0, 0, S, S);
   return toTexture(c, { repeat: false, aniso: 1 });
 }
+
+// ---------------------------------------------------------------- extra LA textures
+
+export function freewayTexture() {
+  const S = 1024;
+  const c = makeCanvas(S, S);
+  const x = c.getContext('2d');
+  const rng = mulberry32(8181);
+  x.fillStyle = '#34363a';
+  x.fillRect(0, 0, S, S);
+  speckle(x, S, S, rng, 26000, ['rgba(255,255,255,0.055)', 'rgba(0,0,0,0.09)', 'rgba(190,180,165,0.05)'], 0.5, 2.0);
+  // subtle tyre wear bands
+  const laneCenters = [0.115, 0.235, 0.355, 0.645, 0.765, 0.885];
+  for (const lc of laneCenters) {
+    const g = x.createLinearGradient((lc - 0.045) * S, 0, (lc + 0.045) * S, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.5, 'rgba(12,12,14,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.fillRect((lc - 0.045) * S, 0, 0.09 * S, S);
+  }
+  // median double yellow
+  x.fillStyle = '#e8b83a';
+  x.fillRect(S * 0.5 - 10, 0, 6, S);
+  x.fillRect(S * 0.5 + 4, 0, 6, S);
+  // solid white edge lines + shoulder edge
+  x.fillStyle = '#dfe0dc';
+  for (const px of [0.055, 0.455, 0.545, 0.945]) x.fillRect(px * S - 3, 0, 6, S);
+  // dashed lane dividers (3 dashes per tile)
+  for (const px of [0.17, 0.29, 0.40, 0.60, 0.71, 0.83]) {
+    for (let d = 0; d < 3; d++) {
+      x.fillStyle = 'rgba(238,238,232,0.9)';
+      x.fillRect(px * S - 3, d * (S / 3) + S * 0.05, 6, S * 0.2);
+    }
+  }
+  // occasional repair seams
+  x.strokeStyle = 'rgba(15,15,16,0.35)';
+  x.lineWidth = 3;
+  for (let k = 0; k < 4; k++) {
+    const py = (0.14 + k * 0.27) * S;
+    x.beginPath();
+    x.moveTo(0, py);
+    x.lineTo(S, py + (rng() - 0.5) * 4);
+    x.stroke();
+  }
+  // concrete shoulder strips outside the edge lines
+  x.fillStyle = 'rgba(160,154,144,0.18)';
+  x.fillRect(0, 0, 0.055 * S, S);
+  x.fillRect(0.945 * S, 0, 0.055 * S, S);
+  const tex = toTexture(c, { aniso: 16 });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+export function honeycombTexture() {
+  const S = 512;
+  const A = makeCanvas(S, S);
+  const E = makeCanvas(S, S);
+  const a = A.getContext('2d');
+  const e = E.getContext('2d');
+  const rng = mulberry32(7170);
+  a.fillStyle = '#b8b9b6';
+  a.fillRect(0, 0, S, S);
+  e.fillStyle = '#000';
+  e.fillRect(0, 0, S, S);
+  const R = 42;
+  const dx = R * 1.5;
+  const dy = R * Math.sqrt(3);
+  for (let row = -1; row < S / dy + 2; row++) {
+    for (let col = -1; col < S / dx + 2; col++) {
+      const cx = col * dx + (row % 2 ? dx / 2 : 0);
+      const cy = row * dy * 0.5 + dy * 0.25;
+      a.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI / 3) * k;
+        const px = cx + Math.cos(ang) * (R - 6);
+        const py = cy + Math.sin(ang) * (R - 6);
+        if (k === 0) a.moveTo(px, py);
+        else a.lineTo(px, py);
+      }
+      a.closePath();
+      const shade = 206 + Math.floor(rng() * 26);
+      a.fillStyle = `rgb(${shade - 14},${shade - 10},${shade - 8})`;
+      a.fill();
+      a.strokeStyle = '#6f716f';
+      a.lineWidth = 5;
+      a.stroke();
+      if (rng() < 0.22) {
+        const g = e.createRadialGradient(cx, cy, 2, cx, cy, R);
+        g.addColorStop(0, 'rgba(255,205,135,0.5)');
+        g.addColorStop(1, 'rgba(255,150,70,0.08)');
+        e.fillStyle = g;
+        e.beginPath();
+        e.arc(cx, cy, R - 10, 0, Math.PI * 2);
+        e.fill();
+      }
+    }
+  }
+  a.fillStyle = 'rgba(40,35,30,0.06)';
+  a.fillRect(0, S * 0.82, S, S * 0.18);
+  return {
+    map: toTexture(A, { aniso: 8 }),
+    emissiveMap: toTexture(E, { aniso: 8 }),
+    tileW: 22,
+    tileH: 22,
+  };
+}
+
+export function pyramidTileTexture() {
+  const S = 512;
+  const c = makeCanvas(S, S);
+  const x = c.getContext('2d');
+  const rng = mulberry32(1933);
+  x.fillStyle = '#d8b25e';
+  x.fillRect(0, 0, S, S);
+  const tiles = ['#e3bd62', '#d39a45', '#b9543a', '#2f8c8f', '#1f5f74', '#e9d08a', '#f1e3b8', '#3c6d8a', '#c66b3d', '#e8a94e'];
+  // radiating sunburst mosaic from the bottom center
+  for (let band = 0; band < 14; band++) {
+    const r0 = 20 + band * 48;
+    const seg = 26;
+    for (let k = 0; k < seg; k++) {
+      const a0 = -Math.PI + (k / seg) * Math.PI + (band % 2 ? Math.PI / seg : 0);
+      const a1 = a0 + Math.PI / seg * 1.05;
+      x.beginPath();
+      x.moveTo(S / 2 + Math.cos(a0) * r0, S - Math.sin(a0) * r0);
+      x.lineTo(S / 2 + Math.cos(a1) * r0, S - Math.sin(a1) * r0);
+      x.lineTo(S / 2 + Math.cos(a1) * (r0 + 50), S - Math.sin(a1) * (r0 + 50));
+      x.lineTo(S / 2 + Math.cos(a0) * (r0 + 50), S - Math.sin(a0) * (r0 + 50));
+      x.closePath();
+      x.fillStyle = tiles[Math.floor(rng() * tiles.length)];
+      x.fill();
+      x.strokeStyle = 'rgba(60,35,15,0.35)';
+      x.lineWidth = 2;
+      x.stroke();
+    }
+  }
+  x.fillStyle = 'rgba(255,240,200,0.12)';
+  x.fillRect(0, 0, S, S * 0.25);
+  const tex = toTexture(c, { aniso: 8 });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1);
+  return tex;
+}
+
+export function boardwalkTexture() {
+  const W = 256;
+  const H = 512;
+  const c = makeCanvas(W, H);
+  const x = c.getContext('2d');
+  const rng = mulberry32(6262);
+  x.fillStyle = '#b6a793';
+  x.fillRect(0, 0, W, H);
+  speckle(x, W, H, rng, 5000, ['rgba(255,255,255,0.07)', 'rgba(0,0,0,0.07)'], 0.5, 2.2);
+  x.strokeStyle = 'rgba(70,60,50,0.35)';
+  x.lineWidth = 3;
+  for (let y = 0; y <= H; y += 64) {
+    x.beginPath();
+    x.moveTo(0, y);
+    x.lineTo(W, y);
+    x.stroke();
+  }
+  x.beginPath();
+  x.moveTo(W * 0.5, 0);
+  x.lineTo(W * 0.5, H);
+  x.stroke();
+  // painted bike lane edges
+  x.fillStyle = 'rgba(240,236,224,0.55)';
+  x.fillRect(18, 0, 6, H);
+  x.fillRect(W - 24, 0, 6, H);
+  x.fillStyle = 'rgba(80,150,130,0.55)';
+  x.fillRect(W * 0.24, 0, W * 0.52, H);
+  speckle(x, W, H, rng, 3000, ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.08)'], 0.5, 2.0);
+  const tex = toTexture(c, { aniso: 8 });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
