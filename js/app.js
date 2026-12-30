@@ -3,13 +3,14 @@ import { MatchEngine } from './match.js';
 import { ALL_TEAMS, LEAGUES, LEAGUE_MAP, TEAM_MAP, getTeam, nationalTeams, clubTeams } from './teams.js';
 import { crestMarkup } from './flags.js';
 import { AudioFX } from './audio.js';
+import { TIME_OPTIONS, WEATHER_OPTIONS, SEASON_OPTIONS, TIME_MAP, WEATHER_MAP, SEASON_MAP, DEFAULT_CONDITIONS, normalizeConditions } from './conditions.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const KEY_PROFILE = 'nfc27_profile_v2', KEY_SETTINGS = 'nfc27_settings_v2', KEY_KICKOFF = 'nfc27_kickoff_v2';
+const KEY_PROFILE = 'nfc27_profile_v2', KEY_SETTINGS = 'nfc27_settings_v2', KEY_KICKOFF = 'nfc27_kickoff_v2', KEY_CONDITIONS = 'nfc27_conditions_v1';
 const DEFAULT_SETTINGS = { quality: 'Hoch', camera: 'Dynamisch', difficulty: 'Profi', halfLength: 4, sound: 80, music: 55, fps: 60, resolution: 'Automatisch' };
 const QUALITY_OPTIONS = ['Niedrig', 'Mittel', 'Hoch', 'Ultra'];
 const CAMERA_OPTIONS = ['Broadcast', 'Dynamisch', 'Nah'];
@@ -20,7 +21,7 @@ const FPS_OPTIONS = [30, 60, 120];
 const NATIONALS = nationalTeams(), CLUBS = clubTeams();
 
 const state = {
-  profile: null, settings: { ...DEFAULT_SETTINGS }, kickoff: null, screen: 'home', inMatch: false, paused: false, match: null,
+  profile: null, settings: { ...DEFAULT_SETTINGS }, conditions: { ...DEFAULT_CONDITIONS }, kickoff: null, screen: 'home', inMatch: false, paused: false, match: null,
   onboard: { step: 1, name: '', filter: 'all', search: '', favId: null },
   favModal: { filter: 'all', search: '' },
   keys: Object.create(null), touchSprint: false, stickPointer: null
@@ -58,6 +59,8 @@ function loadSettings() {
 }
 function saveSettings() { writeJSON(KEY_SETTINGS, state.settings); }
 function saveKickoff() { if (state.kickoff) writeJSON(KEY_KICKOFF, state.kickoff); }
+function loadConditions() { return normalizeConditions(readJSON(KEY_CONDITIONS)); }
+function saveConditions() { writeJSON(KEY_CONDITIONS, state.conditions); }
 
 /* ------------------------------------------------------------------ */
 /* Team helpers                                                        */
@@ -138,11 +141,17 @@ function normalizeKickoff(raw) {
 function setScreen(name) {
   state.screen = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
+  document.body.classList.toggle('conditions-open', name === 'conditions');
+  if (engine) {
+    engine.setPreviewFocus(name === 'conditions');
+    if (name === 'conditions') engine.setConditions(state.conditions);
+  }
   const brand = $('#top-brand');
   brand.hidden = name !== 'home';
   $('#profile-pill').hidden = !(state.profile && name === 'home');
   const active = $('#screen-' + name); if (active) active.scrollTop = 0;
   if (name === 'home') renderHome();
+  if (name === 'conditions') renderConditions();
 }
 function showOnboarding() {
   state.onboard.step = 1; state.onboard.filter = 'all'; state.onboard.search = '';
@@ -293,7 +302,15 @@ function renderKickoffSide() {
     <div><span>Schwierigkeit</span><b>${esc(state.settings.difficulty)}</b></div>
     <div><span>Spielzeit</span><b>${state.settings.halfLength} Minuten</b></div>
     <div><span>Kamera</span><b>${esc(state.settings.camera)}</b></div>`;
+  renderKickoffConditions();
   $('#start-match').disabled = !(home && away && home.id !== away.id);
+}
+function renderKickoffConditions() {
+  const el = $('#kickoff-cond-body'); if (!el) return;
+  const c = state.conditions, t = TIME_MAP.get(c.time), w = WEATHER_MAP.get(c.weather), s = SEASON_MAP.get(c.season);
+  el.innerHTML = `<div class="kc-item"><span>Tageszeit</span><b>${esc(t.label)} · ${t.clock}</b></div>
+    <div class="kc-item"><span>Wetter</span><b>${esc(w.label)}</b></div>
+    <div class="kc-item"><span>Jahreszeit</span><b>${esc(s.label)}</b></div>`;
 }
 function renderKickoffBrowser() {
   const k = state.kickoff; if (!k) return;
@@ -371,6 +388,126 @@ function swapTeams() {
 }
 function setActiveSlot(slot) { const k = state.kickoff; if (!k) return; k.activeSlot = slot === 1 ? 1 : 0; saveKickoff(); audio.click(); renderKickoffSide(); renderKickoffBrowser(); }
 function setUserSide(side) { const k = state.kickoff; if (!k) return; k.userSide = side === 1 ? 1 : 0; saveKickoff(); audio.select(); renderKickoffSide(); }
+
+/* ------------------------------------------------------------------ */
+/* Match conditions (time, weather, season)                            */
+/* ------------------------------------------------------------------ */
+function timeThumbSvg(t) {
+  const pos = { morning: [32, 55], forenoon: [46, 29], noon: [80, 17], afternoon: [120, 28], sunset: [131, 55], evening: [123, 21], night: [129, 17] }[t.id] || [80, 25];
+  const [sx, sy] = pos, night = t.moon > .3, flood = t.flood > .18, glow = t.sunColor;
+  const beams = flood ? `<polygon points="0,10 26,20 16,78 0,66" fill="rgba(214,236,255,.16)"/><polygon points="160,10 134,20 144,78 160,66" fill="rgba(214,236,255,.16)"/>` : '';
+  const lamps = flood ? `<circle cx="8" cy="11" r="3.5" fill="#f2f9ff"/><circle cx="152" cy="11" r="3.5" fill="#f2f9ff"/><circle cx="8" cy="11" r="7" fill="rgba(200,230,255,.35)"/><circle cx="152" cy="11" r="7" fill="rgba(200,230,255,.35)"/>` : '';
+  return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="ct-${t.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.skyTop}"/><stop offset=".68" stop-color="${t.skyHorizon}"/><stop offset="1" stop-color="${t.skyHorizon}"/></linearGradient>
+      <radialGradient id="cg-${t.id}" cx="${sx / 160}" cy="${sy / 90}" r=".48"><stop offset="0" stop-color="${glow}" stop-opacity=".85"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="160" height="90" fill="url(#ct-${t.id})"/>
+    <rect width="160" height="90" fill="url(#cg-${t.id})" opacity="${night ? .32 : .85}"/>
+    <circle cx="${sx}" cy="${sy}" r="${night ? 6 : 7.5}" fill="${night ? '#dfe9ff' : glow}"/>
+    <ellipse cx="${54 + (sx > 90 ? 52 : 0)}" cy="28" rx="26" ry="5" fill="rgba(255,255,255,.12)"/>
+    <ellipse cx="${104 - (sx > 90 ? 60 : 0)}" cy="38" rx="20" ry="4" fill="rgba(255,255,255,.09)"/>
+    ${beams}${lamps}
+    <path d="M0 66 L22 55 L138 55 L160 66 L160 90 L0 90Z" fill="#0b141b"/>
+    <path d="M20 56 L140 56 L146 62 L14 62Z" fill="#172733"/>
+    <g opacity=".55" fill="#2c4758"><rect x="34" y="58" width="7" height="2"/><rect x="52" y="59" width="11" height="2"/><rect x="78" y="58" width="9" height="2"/><rect x="101" y="60" width="14" height="2"/></g>
+    <path d="M22 70 L138 70 L151 89 L9 89Z" fill="#1c7c49"/>
+    <path d="M30 70 L44 70 L34 89 L16 89Z" fill="#238a53"/><path d="M58 70 L72 70 L68 89 L50 89Z" fill="#238a53"/><path d="M86 70 L100 70 L102 89 L84 89Z" fill="#238a53"/><path d="M114 70 L128 70 L136 89 L118 89Z" fill="#238a53"/>
+    <path d="M22 70 L138 70 L151 89 L9 89Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>
+    <line x1="80" y1="70" x2="80" y2="89" stroke="rgba(255,255,255,.3)" stroke-width=".8"/>
+    <ellipse cx="80" cy="79.5" rx="11" ry="3.6" fill="none" stroke="rgba(255,255,255,.28)" stroke-width=".8"/>
+  </svg>`;
+}
+const WEATHER_ICONS = {
+  sunny: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>',
+  partly: '<circle cx="8.6" cy="8.2" r="3.2"/><path d="M8.6 2.4v1.4M3.4 8.2H2M5 4.6L4 3.6M12.2 4.6l1-1"/><path d="M8.5 18.6h9.1a3 3 0 0 0 .3-6 4.6 4.6 0 0 0-8.8-.9 3.5 3.5 0 0 0-.6 6.9z"/>',
+  cloudy: '<path d="M6.2 13.2h9.6a2.8 2.8 0 0 0 .2-5.6 4.3 4.3 0 0 0-8.2-.8 3.3 3.3 0 0 0-1.6 6.4z"/><path d="M8.4 19.2h9.4a2.6 2.6 0 0 0 .2-5.2 4 4 0 0 0-7.6-.8 3.1 3.1 0 0 0-2 6z"/>',
+  rain: '<path d="M6.6 12.6h10a2.8 2.8 0 0 0 .2-5.6 4.4 4.4 0 0 0-8.4-.8 3.4 3.4 0 0 0-1.8 6.4z"/><path d="M8.4 15.6l-1 3.2M12.4 15.6l-1 3.2M16.4 15.6l-1 3.2"/>',
+  heavyRain: '<path d="M6.6 11.4h10a2.8 2.8 0 0 0 .2-5.6 4.4 4.4 0 0 0-8.4-.8 3.4 3.4 0 0 0-1.8 6.4z"/><path d="M7 14.4l-1.6 4.2M10.3 14.4l-1.6 4.2M13.6 14.4l-1.6 4.2M16.9 14.4l-1.6 4.2"/>',
+  storm: '<path d="M6.6 11.4h10a2.8 2.8 0 0 0 .2-5.6 4.4 4.4 0 0 0-8.4-.8 3.4 3.4 0 0 0-1.8 6.4z"/><path d="M12.6 12.6L9.8 17h3l-1.2 4.2 4-5.4h-3l1.2-3.2z" fill="currentColor" stroke="none"/>',
+  fog: '<path d="M6.8 10.4h10a2.8 2.8 0 0 0 .2-5.6 4.4 4.4 0 0 0-8.4-.8 3.4 3.4 0 0 0-1.8 6.4z"/><path d="M4.4 13.8h13.2M6.4 16.6h12M4.8 19.4h11"/>',
+  snow: '<path d="M6.6 11.4h10a2.8 2.8 0 0 0 .2-5.6 4.4 4.4 0 0 0-8.4-.8 3.4 3.4 0 0 0-1.8 6.4z"/><path d="M8.2 15.4v3.6M6.6 16.6l3.2 1.2M9.8 16.6l-3.2 1.2M15.8 15.4v3.6M14.2 16.6l3.2 1.2M17.4 16.6l-3.2 1.2"/>'
+};
+const SEASON_ICONS = {
+  spring: '<circle cx="12" cy="6.6" r="2.6"/><circle cx="17.1" cy="10.3" r="2.6"/><circle cx="15.2" cy="16.3" r="2.6"/><circle cx="8.8" cy="16.3" r="2.6"/><circle cx="6.9" cy="10.3" r="2.6"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/>',
+  summer: '<circle cx="12" cy="12" r="4.4"/><path d="M12 2.4v2.4M12 19.2v2.4M2.4 12h2.4M19.2 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/>',
+  autumn: '<path d="M19.5 4.5c-6 .2-11.2 3.4-12.4 8.6-.5 2.4.5 4.3 1.8 5.8M4.5 20.5c2.4-2.2 5-4.2 8.2-6.4"/><path d="M14.2 7.2c-2.8.4-5.4 2-6.8 4.6 2.6.5 5.4-.4 7.4-2.2.6-.8.4-1.8-.6-2.4z" fill="currentColor" stroke="none"/>',
+  winter: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.4 4.8L12 7.2l2.6-2.4M9.4 19.2L12 16.8l2.6 2.4M4.2 11.2l3.3 .4-.9-3.1M19.8 12.8l-3.3-.4.9 3.1M19.8 11.2l-3.3.4.9-3.1M4.2 12.8l3.3-.4-.9 3.1"/>'
+};
+function conditionCardsHtml() {
+  const time = TIME_OPTIONS.map(t => `<button type="button" class="cond-card time-card" data-cond-key="time" data-cond-value="${t.id}" aria-pressed="false" title="${esc(t.label)} – ${t.clock}">
+      <span class="cond-thumb">${timeThumbSvg(t)}</span>
+      <span class="cond-label">${esc(t.label)}<small>${t.clock} UHR</small></span>
+      <span class="cond-check">✓</span>
+    </button>`).join('');
+  const weather = WEATHER_OPTIONS.map(w => `<button type="button" class="cond-card weather-card" data-cond-key="weather" data-cond-value="${w.id}" aria-pressed="false" title="${esc(w.desc)}" style="--w-accent:${w.accent};--w-glow:${w.glow}">
+      <span class="cond-visual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WEATHER_ICONS[w.id]}</svg></span>
+      <span class="cond-label">${esc(w.label)}</span>
+      <span class="cond-check">✓</span>
+    </button>`).join('');
+  const season = SEASON_OPTIONS.map(s => `<button type="button" class="cond-card season-card" data-cond-key="season" data-cond-value="${s.id}" aria-pressed="false" title="${esc(s.label)}" style="--s-accent:${s.accent};--s-glow:${s.glow}">
+      <span class="cond-visual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SEASON_ICONS[s.id]}</svg></span>
+      <span class="cond-label">${esc(s.label)}</span>
+      <span class="cond-check">✓</span>
+    </button>`).join('');
+  const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
+  set('#cond-time-grid', time); set('#cond-weather-grid', weather); set('#cond-season-grid', season);
+}
+function renderConditions() {
+  conditionCardsHtml();
+  syncConditionsUI();
+  if (engine) engine.setConditions(state.conditions);
+}
+function renderCondMatchbar() {
+  const el = $('#cond-matchbar'); if (!el) return;
+  const k = state.kickoff; if (!k) { el.innerHTML = ''; return; }
+  const home = getTeam(k.homeId), away = getTeam(k.awayId); if (!home || !away) { el.innerHTML = ''; return; }
+  el.innerHTML = `<span class="cm-vs">
+      <span class="pick-crest">${crestMarkup(home)}</span><b>${esc(home.short || home.code || home.name)}</b>
+      <i>VS</i>
+      <b>${esc(away.short || away.code || away.name)}</b><span class="pick-crest">${crestMarkup(away)}</span>
+    </span>
+    <span class="cm-meta">${esc(state.settings.difficulty)} · ${state.settings.halfLength} Min · ${esc(state.settings.camera)}</span>`;
+}
+function syncConditionsUI() {
+  if (!$('#screen-conditions')) return;
+  const c = state.conditions, t = TIME_MAP.get(c.time), w = WEATHER_MAP.get(c.weather), s = SEASON_MAP.get(c.season);
+  $$('#screen-conditions [data-cond-key]').forEach(b => {
+    const on = c[b.dataset.condKey] === b.dataset.condValue;
+    b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const set = (sel, val) => { const el = $(sel); if (el && el.textContent !== val) el.textContent = val; };
+  set('#pv-clock', t.clock); set('#pv-weather', w.label.toUpperCase()); set('#pv-title', t.label.toUpperCase()); set('#pv-desc', w.desc);
+  const tags = $('#pv-tags');
+  if (tags) tags.innerHTML = `<span class="pv-tag time">${esc(t.label)}</span><span class="pv-tag weather">${esc(w.label)}</span><span class="pv-tag season">${esc(s.label)}</span>`;
+  const frame = $('#pv-frame'); if (frame) { frame.dataset.time = c.time; frame.dataset.weather = c.weather; frame.dataset.season = c.season; }
+  renderCondMatchbar();
+}
+function applyConditionsState() {
+  saveConditions();
+  if (engine) engine.setConditions(state.conditions);
+  syncConditionsUI();
+  renderKickoffConditions();
+}
+function setCondition(key, value) {
+  const map = key === 'time' ? TIME_MAP : key === 'weather' ? WEATHER_MAP : key === 'season' ? SEASON_MAP : null;
+  if (!map || !map.has(value) || state.conditions[key] === value) { audio.click(); return; }
+  state.conditions = normalizeConditions({ ...state.conditions, [key]: value });
+  applyConditionsState(); audio.select();
+}
+function randomConditions() {
+  const pick = list => list[Math.floor(Math.random() * list.length)].id;
+  state.conditions = normalizeConditions({ time: pick(TIME_OPTIONS), weather: pick(WEATHER_OPTIONS), season: pick(SEASON_OPTIONS) });
+  applyConditionsState(); audio.select();
+  showToast(`ZUFÄLLIG: ${TIME_MAP.get(state.conditions.time).label} · ${WEATHER_MAP.get(state.conditions.weather).label} · ${SEASON_MAP.get(state.conditions.season).label}`, 1900);
+}
+function defaultConditions() {
+  state.conditions = normalizeConditions(DEFAULT_CONDITIONS);
+  applyConditionsState(); audio.select(); showToast('Standard-Spielbedingungen wiederhergestellt', 1500);
+}
+function backToKickoff() {
+  renderKickoffSide(); audio.back(); setScreen('kickoff');
+}
 
 /* ------------------------------------------------------------------ */
 /* Squad modal                                                         */
@@ -541,6 +678,7 @@ function startMatch() {
   const touch = document.body.classList.contains('touch-mode');
   if (touch) $('#pause-btn').hidden = false;
   try {
+    engine.setConditions(state.conditions);
     engine.startMatch(home, away, state.match.userSide, state.settings);
     engine.setPaused(false);
   } catch (err) {
@@ -833,7 +971,11 @@ function onKeyDown(e) {
     return;
   }
   if (!state.inMatch) {
-    if (k === 'escape') { if (!$('#team-modal').hidden) closeFavModal(); if (!$('#squad-modal').hidden) closeSquad(); }
+    if (k === 'escape') {
+      if (state.screen === 'conditions') backToKickoff();
+      if (!$('#team-modal').hidden) closeFavModal();
+      if (!$('#squad-modal').hidden) closeSquad();
+    }
     if (k === 'enter' && state.screen === 'onboarding' && state.onboard.step === 1 && state.onboard.name.trim().length >= 2) { e.preventDefault(); $('#onboard-next').click(); }
     return;
   }
@@ -939,7 +1081,19 @@ function bindEvents() {
   $('#league-rail').addEventListener('click', e => { const b = e.target.closest('[data-league]'); if (b) setLeague(b.dataset.league); });
   $('#kickoff-grid').addEventListener('click', e => { const b = e.target.closest('[data-kick-team]'); if (b) assignKickoffTeam(b.dataset.kickTeam); });
   $('#kickoff-search').addEventListener('input', e => { const k = state.kickoff; if (!k) return; k.search = e.target.value; renderKickoffBrowser(); });
-  $('#start-match').addEventListener('click', () => { audio.ensure(); audio.whistle(false); startMatch(); });
+  // ANSTOSS opens the pre-match conditions screen; the second ANSTOSS starts the match
+  $('#start-match').addEventListener('click', () => { audio.ensure(); audio.select(); setScreen('conditions'); });
+  $('#kickoff-cond').addEventListener('click', () => { audio.select(); setScreen('conditions'); });
+
+  // conditions screen
+  $('#screen-conditions').addEventListener('click', e => {
+    const b = e.target.closest('[data-cond-key]'); if (!b) return;
+    setCondition(b.dataset.condKey, b.dataset.condValue);
+  });
+  $('#conditions-back').addEventListener('click', backToKickoff);
+  $('#cond-random').addEventListener('click', randomConditions);
+  $('#cond-default').addEventListener('click', defaultConditions);
+  $('#cond-start').addEventListener('click', () => { audio.ensure(); audio.whistle(false); startMatch(); });
 
   // settings
   $('#settings-root').addEventListener('click', e => {
@@ -983,6 +1137,7 @@ function bindEvents() {
 function init() {
   state.touchPreferred = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches);
   state.settings = loadSettings();
+  state.conditions = loadConditions();
   state.profile = loadProfile();
   state.kickoff = state.profile ? normalizeKickoff(readJSON(KEY_KICKOFF)) : null;
   if (state.kickoff) saveKickoff();
@@ -992,6 +1147,7 @@ function init() {
   try {
     engine = new MatchEngine($('#stage'), handleEvent);
     engine.applySettings(state.settings);
+    engine.setConditions(state.conditions);
   } catch (err) {
     console.error(err);
     const boot = $('#boot');

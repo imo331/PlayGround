@@ -127,6 +127,8 @@ export class MatchEngine {
     this.aiSetPiece = null; this.restartLock = 0; this.kickoffPassRequired = false; this.camReady = false; this.menuCamReady = false; this.menuT = 0; this._quality = null;
     if (this.passMarker) this.passMarker.visible = false;
   }
+  setConditions(cond) { this.stadium.setConditions(cond); }
+  setPreviewFocus(on) { this.previewFocus = !!on; this.menuCamReady = false; }
   placeKickoffPositions(kickoffTeam) {
     const taker = (() => {
       const mates = this.players.filter(p => p.team === kickoffTeam && !p.isGK);
@@ -1428,14 +1430,19 @@ export class MatchEngine {
     if (this.mode === 'menu' || !this.home) {
       this.menuT = (this.menuT || 0) + dt;
       const a = Math.sin(this.menuT * .075) * .72;
-      const px = Math.sin(a) * 54, py = 23.5 + Math.sin(this.menuT * .11) * 1.4, pz = 44 - Math.abs(Math.sin(a)) * 5;
-      const tx = Math.sin(a) * 16, ty = 1.2, tz = -7;
-      if (!this.menuCamReady || snap) { this.camPos.set(px, py, pz); this.camTarget.set(tx, ty, tz); this.camFov = 52; this.menuCamReady = true; this.camReady = false; }
+      let px = Math.sin(a) * 54, py = 23.5 + Math.sin(this.menuT * .11) * 1.4, pz = 44 - Math.abs(Math.sin(a)) * 5;
+      let tx = Math.sin(a) * 16, ty = 1.2, tz = -7, fov = 52;
+      if (this.previewFocus) {
+        // lower, wider framing: sky + stands on top, pitch below, so weather and lighting read clearly
+        px = Math.sin(a) * 34 + 8; py = 8.6 + Math.sin(this.menuT * .13) * .7; pz = 37 - Math.abs(Math.sin(a)) * 4;
+        tx = Math.sin(a) * 11 + 2; ty = 8.2; tz = -32; fov = 56;
+      }
+      if (!this.menuCamReady || snap) { this.camPos.set(px, py, pz); this.camTarget.set(tx, ty, tz); this.camFov = fov; this.menuCamReady = true; this.camReady = false; }
       else {
         const k = Math.min(1, dt * 1.4);
         this.camPos.x += (px - this.camPos.x) * k; this.camPos.y += (py - this.camPos.y) * k; this.camPos.z += (pz - this.camPos.z) * k;
         this.camTarget.x += (tx - this.camTarget.x) * k; this.camTarget.y += (ty - this.camTarget.y) * k; this.camTarget.z += (tz - this.camTarget.z) * k;
-        this.camFov += (52 - this.camFov) * k;
+        this.camFov += (fov - this.camFov) * k;
       }
       this.camera.position.copy(this.camPos); this.camera.lookAt(this.camTarget);
       if (Math.abs(this.camera.fov - this.camFov) > .02) { this.camera.fov = this.camFov; this.camera.updateProjectionMatrix(); }

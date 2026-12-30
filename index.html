@@ -161,6 +161,10 @@
               <button type="button" data-userside="1">AUSWÄRTS</button>
             </div>
           </div>
+          <div class="kickoff-cond" id="kickoff-cond">
+            <div class="kickoff-cond-head"><span>SPIELBEDINGUNGEN</span><button type="button" class="mini-link" id="kickoff-cond-edit">ÄNDERN</button></div>
+            <div class="kickoff-cond-body" id="kickoff-cond-body"></div>
+          </div>
           <div class="match-summary" id="match-summary"></div>
           <button type="button" class="btn-primary btn-wide btn-start" id="start-match"><span>ANSTOSS</span><b>▶</b></button>
         </aside>
@@ -183,6 +187,46 @@
           <div id="kickoff-browser-title" class="browser-caption"></div>
           <div id="kickoff-grid" class="team-grid"></div>
         </main>
+      </div>
+    </section>
+
+    <!-- SPIELBEDINGUNGEN -->
+    <section id="screen-conditions" class="screen conditions-screen" aria-label="Spielbedingungen">
+      <header class="topbar conditions-topbar">
+        <button type="button" class="back-btn" id="conditions-back" aria-label="Zurück zum Anstoß">←</button>
+        <div class="topbar-title"><span class="eyebrow">MATCH-CENTER · VOR DEM ANSTOSS</span><h2>SPIELBEDINGUNGEN</h2></div>
+        <div class="topbar-actions">
+          <button type="button" class="btn-ghost small" id="cond-random"><span>⟳</span> ZUFÄLLIG</button>
+          <button type="button" class="btn-ghost small" id="cond-default"><span>↺</span> STANDARD</button>
+        </div>
+      </header>
+      <div class="conditions-layout">
+        <div class="conditions-panel" id="conditions-panel">
+          <div class="cond-group" data-group="time">
+            <div class="cond-group-head"><span class="cond-num">01</span><div><h3>TAGESZEIT</h3><small>Licht, Himmel &amp; Stadionbeleuchtung</small></div></div>
+            <div class="cond-grid time-grid" id="cond-time-grid"></div>
+          </div>
+          <div class="cond-group" data-group="weather">
+            <div class="cond-group-head"><span class="cond-num">02</span><div><h3>WETTER</h3><small>Echte 3D-Effekte im Stadion</small></div></div>
+            <div class="cond-grid weather-grid" id="cond-weather-grid"></div>
+          </div>
+          <div class="cond-group" data-group="season">
+            <div class="cond-group-head"><span class="cond-num">03</span><div><h3>JAHRESZEIT</h3><small>Rasen, Atmosphäre &amp; Jahreszeiten-Effekte</small></div></div>
+            <div class="cond-grid season-grid" id="cond-season-grid"></div>
+          </div>
+        </div>
+        <aside class="conditions-preview">
+          <div class="pv-frame" id="pv-frame">
+            <div class="pv-live"><i></i> LIVE-VORSCHAU</div>
+            <div class="pv-clock" id="pv-clock">23:30</div>
+            <div class="pv-weather" id="pv-weather">LEICHT BEWÖLKT</div>
+            <div class="pv-title" id="pv-title">NACHT</div>
+            <div class="pv-tags" id="pv-tags"></div>
+            <div class="pv-desc" id="pv-desc"></div>
+          </div>
+          <div class="cond-matchbar" id="cond-matchbar"></div>
+          <button type="button" class="btn-primary btn-wide btn-start cond-start" id="cond-start"><span>ANSTOSS</span><b>▶</b></button>
+        </aside>
       </div>
     </section>
 
