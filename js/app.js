@@ -40,8 +40,12 @@ function loadProfile() {
   return null;
 }
 function saveProfile() { if (state.profile) writeJSON(KEY_PROFILE, state.profile); }
+function defaultSettings() {
+  // phones/tablets start on a balanced profile so the first match stays responsive
+  return state.touchPreferred ? { ...DEFAULT_SETTINGS, quality: 'Mittel', resolution: '1280×720' } : { ...DEFAULT_SETTINGS };
+}
 function loadSettings() {
-  const s = readJSON(KEY_SETTINGS) || {}; const out = { ...DEFAULT_SETTINGS };
+  const s = readJSON(KEY_SETTINGS) || {}; const out = defaultSettings();
   if (QUALITY_OPTIONS.includes(s.quality)) out.quality = s.quality;
   if (CAMERA_OPTIONS.includes(s.camera)) out.camera = s.camera;
   if (DIFFICULTY_OPTIONS.includes(s.difficulty)) out.difficulty = s.difficulty;
@@ -456,7 +460,7 @@ function changeSetting(key, value) {
   renderSettings();
 }
 function resetSettings() {
-  state.settings = { ...DEFAULT_SETTINGS }; saveSettings(); applySettings(); audio.select(); renderSettings(); showToast('Einstellungen zurückgesetzt');
+  state.settings = defaultSettings(); saveSettings(); applySettings(); audio.select(); renderSettings(); showToast('Einstellungen zurückgesetzt');
 }
 
 /* ------------------------------------------------------------------ */

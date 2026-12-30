@@ -546,14 +546,14 @@ body.touch-mode #desktop-hints{display:none}
 @media (max-height:560px) and (orientation:landscape){
   /* compact onboarding for landscape phones */
   .onboarding-screen{padding:6px 12px;align-items:center;justify-content:center;overflow:hidden}
-  .onboard-shell{grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr);min-height:0;height:calc(100% - 4px);max-height:100%;box-shadow:0 14px 40px rgba(0,0,0,.5);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
-  .onboard-hero{padding:14px 18px;justify-content:center}
+  .onboard-shell{grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr);min-height:0;height:calc(100% - 4px);max-height:100%;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+  .onboard-hero{padding:14px 18px;justify-content:center;min-height:0}
   .onboard-hero .hero-kicker{margin-bottom:8px;font-size:8px;letter-spacing:1.8px}
   .onboard-hero .hero-title{font-size:clamp(28px,4.6vw,40px);margin-bottom:10px;letter-spacing:-1.5px;white-space:normal}
   .onboard-hero .hero-text{font-size:10.5px;line-height:1.5;margin-bottom:0}
   .hero-points,.onboard-visual{display:none}
-  .onboard-panel{padding:12px 18px 12px}
-  .onboard-steps{margin-bottom:8px;gap:18px}
+  .onboard-panel{padding:12px 18px 12px;min-height:0;overflow:hidden}
+  .onboard-steps{margin-bottom:8px;gap:18px;flex:none}
   .onboard-step{font-size:8px;letter-spacing:1.4px;padding-bottom:6px;gap:5px}
   .onboard-step b{font-size:11px}
   .onboard-pane .eyebrow{font-size:8px;letter-spacing:1.6px}
@@ -570,7 +570,7 @@ body.touch-mode #desktop-hints{display:none}
   .onboard-tools{gap:8px;margin:2px 0 7px}
   .onboard-tools .search-input{height:34px;font-size:11px;min-width:140px}
   .onboard-tools .seg.mini button{min-height:28px;padding:0 9px;font-size:9px}
-  #onboard-fav-grid{min-height:60px;max-height:none;flex:1;overflow:auto;padding-right:3px}
+  #onboard-fav-grid{min-height:60px;max-height:none;flex:1;overflow:auto;padding-right:3px;align-content:start}
   .fav-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:5px}
   .fav-item{min-height:46px;padding:5px 7px;gap:7px}
   .fav-item .pick-crest{width:30px;height:30px}
@@ -620,11 +620,13 @@ body.touch-mode #desktop-hints{display:none}
   .kickoff-side{padding:10px 12px;gap:6px}
   .side-pick{padding:7px 9px 8px}
   .side-slot-label{margin-bottom:4px;font-size:8px}
+  .side-dot{display:none}
   .side-team .pick-crest{width:40px;height:40px}
   .side-team-info strong{font-size:15px}
   .side-team-info small{font-size:8px;margin-top:2px}
   .side-team-rating b{font-size:20px}
-  .side-team-actions{margin-top:5px}
+  .side-team-actions{position:absolute;top:5px;right:7px;margin:0}
+  .side-team-actions .mini-link{padding:3px 6px;font-size:7.5px;letter-spacing:.7px}
   .swap-btn{height:20px;font-size:8px}
   .user-side-row{margin-top:0}
   .match-summary{display:none}

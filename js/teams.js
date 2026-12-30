@@ -22,7 +22,7 @@ export const LEAGUES = [...CORE_LEAGUES, ...EXTRA_LEAGUES].map(raw => {
       city: def.city, short: def.short, type: 'club', country: raw.country, rating: def.rating, pattern: PATTERNS.includes(def.pattern) ? def.pattern : 'solid',
       pool: raw.pool, leagueId: raw.id, leagueName: raw.name,
       colors: { primary, secondary, accent, shorts: (secondary === '#ffffff' || secondary === '#f7f7f7') ? '#111111' : secondary, socks: primary, gk: GK_COLORS[ci % GK_COLORS.length] },
-      crest: { shape: ci % 6, motif: Math.floor(ci / 3 + raw.id.length) % 6 },
+      crest: { shape: ci % 6, motif: Math.floor(ci / 6) % 6 },
       search: [def.city, def.suffix, raw.name, raw.countryName].join(' ')
     };
     return team;
