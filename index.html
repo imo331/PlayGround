@@ -1,43 +1,404 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>NOCTURNE FC 27</title><style>
-:root{--lime:#d9ff36;--cyan:#71e8ff;--ink:#080d12}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06090c;color:white;font-family:Arial,Helvetica,sans-serif}button,select,input{font:inherit}#app{position:relative;width:100%;height:100%;background:radial-gradient(circle at 70% 35%,rgba(39,91,105,.32),transparent 24%),linear-gradient(120deg,#091117,#10191c 48%,#070a0d)}
-.stadium{position:absolute;inset:0}.lights:before,.lights:after{content:"";position:absolute;top:7%;width:11%;height:20%;background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 9px);filter:blur(4px);opacity:.8}.lights:before{left:4%;transform:rotate(-20deg)}.lights:after{right:5%;transform:rotate(20deg)}.logo{position:absolute;left:5.5%;top:7%;font-weight:900;font-style:italic;letter-spacing:-2px;font-size:clamp(22px,3vw,42px)}.logo span{color:var(--lime)}.edition{display:block;font-size:.35em;letter-spacing:5px;color:#aab7ba;margin-left:4px}.pitch-preview{position:absolute;width:70%;height:56%;right:-12%;bottom:-19%;transform:perspective(800px) rotateX(58deg) rotateZ(-12deg);background:repeating-linear-gradient(90deg,#1c7d58 0 8%,#24895f 8% 16%);border:5px solid rgba(255,255,255,.7)}
-.menu{position:absolute;left:5.5%;top:29%;width:min(390px,42vw);z-index:5}.menu h1{font-size:clamp(34px,5vw,72px);line-height:.82;margin:0 0 28px;font-style:italic;letter-spacing:-4px;text-transform:uppercase}.menu h1 span{display:block;color:var(--lime)}.menu-btn{width:100%;height:64px;margin:7px 0;padding:0 24px;border:0;background:linear-gradient(90deg,rgba(25,39,45,.92),rgba(25,39,45,.45));color:white;text-align:left;font-size:19px;font-weight:900;letter-spacing:1px;clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%);cursor:pointer}.menu-btn:hover,.menu-btn:focus{transform:translateX(10px);background:var(--lime);color:#111;outline:none}.profile{position:absolute;right:4%;bottom:4%;text-align:right}.profile strong{color:var(--lime)}
-.screen{position:absolute;inset:0;z-index:20;background:rgba(5,9,12,.96);display:none}.screen.active{display:block}.topbar{height:86px;display:flex;align-items:center;padding:0 4%;border-bottom:1px solid rgba(255,255,255,.09)}.topbar h2{margin:0;font-size:32px;font-style:italic}.back{border:1px solid rgba(255,255,255,.25);background:transparent;color:white;width:44px;height:44px;cursor:pointer;margin-right:20px}.panel-scroll{height:calc(100% - 86px);overflow:auto;padding:28px 4%}.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}.team-card{height:180px;position:relative;padding:18px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(135deg,rgba(42,55,61,.75),rgba(10,15,18,.95));cursor:pointer}.team-card:hover,.team-card.selected{border-color:var(--lime)}.badge{width:68px;height:68px;display:flex;align-items:center;justify-content:center;border:3px solid currentColor;border-radius:50%;font-weight:900;font-size:22px;background:rgba(0,0,0,.22);box-shadow:0 5px 12px rgba(0,0,0,.35)}
-.match-panel{display:grid;grid-template-columns:1fr 280px;gap:22px}.match-teams{display:flex;gap:12px}.pick{flex:1;height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,rgba(42,55,61,.6),rgba(8,12,15,.95));cursor:pointer}.pick .badge{width:110px;height:110px;font-size:38px}.vs{display:flex;align-items:center;font-weight:900;color:var(--lime)}.primary{height:58px;width:100%;border:0;background:var(--lime);color:#111;font-weight:900;font-size:18px;cursor:pointer}.settings{max-width:900px}.setting{display:grid;grid-template-columns:220px 1fr;align-items:center;min-height:68px;border-bottom:1px solid rgba(255,255,255,.09)}.setting select,.setting input{width:100%;padding:12px;color:white;background:#111a20;border:1px solid rgba(255,255,255,.15)}
-#game{position:absolute;inset:0;z-index:30;display:none;background:#07130d;perspective:900px;overflow:hidden;width:100dvw;height:100dvh}#portraitLock{display:none}.touch-controls{touch-action:none}.pitch{inset:0!important;left:-4%!important;top:19%!important;width:108%!important;height:83%!important;transform:rotateX(30deg)!important}.crowd{height:21%!important}.match-view{width:100%;height:100%}.match-view{position:absolute;inset:0;overflow:hidden}.crowd{position:absolute;left:-8%;right:-8%;height:23%;top:-2%;background:linear-gradient(180deg,#080d12 0%,#18262d 48%,#071018 49%,#11191d 100%);overflow:hidden;z-index:2;box-shadow:0 14px 34px rgba(0,0,0,.75);border-bottom:3px solid #4c5a5f}.crowd:before{content:"";position:absolute;inset:8% -2% 0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 2px,transparent 2px 38px),repeating-linear-gradient(0deg,transparent 0 18px,rgba(0,0,0,.25) 18px 20px);transform:perspective(300px) rotateX(-12deg)}.crowd-row{position:absolute;left:0;right:0;height:22%;display:flex;justify-content:space-around}.fan:nth-child(11n),.fan:nth-child(23n),.fan:nth-child(47n){visibility:hidden}.fan{box-shadow:0 2px 3px #000;border:1px solid rgba(255,255,255,.35)}.crowd-row:nth-child(1){top:8%}.crowd-row:nth-child(2){top:32%}.crowd-row:nth-child(3){top:58%}.crowd-row:nth-child(4){top:82%}.fan{position:relative;width:8px;height:16px;border-radius:5px 5px 2px 2px;background:#fff;transform-origin:bottom}.fan:nth-child(3n){height:14px}.fan.sit{transform:translateY(5px)}.fan.jump{animation:jump .55s infinite alternate}.fan.flag:after{content:"";position:absolute;left:7px;top:-7px;width:12px;height:8px;background:linear-gradient(90deg,var(--flag),#fff)}@keyframes jump{to{transform:translateY(-7px) rotate(5deg)}}
-.pitch{position:absolute;left:-20%;top:16%;width:140%;height:96%;background:repeating-linear-gradient(90deg,#176844 0 7.14%,#208657 7.14% 14.28%,#19794e 14.28% 21.42%,#238b5b 21.42% 28.56%,#1a8052 28.56% 35.7%,#24915f 35.7% 42.84%,#18774a 42.84% 49.98%,#23885a 49.98% 57.12%,#1b7d50 57.12% 64.26%,#26905e 64.26% 71.4%,#19764b 71.4% 78.54%,#23875a 78.54% 85.68%,#1b7f50 85.68% 92.82%,#24915f 92.82% 100%);border:4px solid white;transform:rotateX(30deg) rotateZ(-1deg);transform-origin:50% 100%;box-shadow:0 -30px 60px rgba(0,0,0,.35)}.pitch:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:3px solid white}.pitch:after{content:"";position:absolute;left:50%;top:50%;width:16%;aspect-ratio:1;border:3px solid white;border-radius:50%;transform:translate(-50%,-50%)}.box{position:absolute;left:37%;width:26%;height:16%;bottom:-1%;border:3px solid white;border-bottom:0}.box.top{bottom:auto;top:-1%;border-top:0;border-bottom:3px solid white}.player,.keeper,.ref,.ball{position:absolute;transform:translate(-50%,-50%);z-index:8}.player,.keeper{width:24px;height:38px;border-radius:9px 9px 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.16),transparent 28%,rgba(255,255,255,.22) 48%,transparent 72%),var(--team);border:1px solid rgba(255,255,255,.9);box-shadow:-2px 7px 7px rgba(0,0,0,.72),0 0 0 1px rgba(0,0,0,.35);transform-origin:50% 100%;transition:left .05s linear,top .05s linear}.player:after,.keeper:after{content:"";position:absolute;left:-1px;right:-1px;bottom:-10px;height:11px;background:linear-gradient(90deg,#171a1d 0 20%,transparent 20% 32%,transparent 68%,#171a1d 68% 80%);clip-path:polygon(18% 0,42% 0,40% 100%,0 100%,0 65%,18% 65%,58% 65%,58% 100%,100% 100%,100% 65%,82% 65%,82% 0,58% 0)}.player:before,.keeper:before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#d6a78a;left:5px;top:-7px}.player.selected{box-shadow:0 0 0 3px var(--lime),0 8px 8px rgba(0,0,0,.5)}.player.celebrate{animation:celebrate .38s ease-in-out 5}@keyframes celebrate{50%{transform:translate(-50%,-65%) rotate(18deg)}}.keeper{height:30px;border:2px solid #fff;background:#ffb20d}.ref{width:17px;height:27px;border-radius:8px;background:#222;border:2px solid #eee}.ball{width:11px;height:11px;border-radius:50%;background:white;border:1px solid #222;z-index:12;box-shadow:0 3px 5px rgba(0,0,0,.5)}
-.kickoff-teams{position:absolute;z-index:40;left:50%;bottom:18%;transform:translate(-50%,30px);width:min(680px,86vw);height:92px;display:flex;align-items:center;justify-content:center;gap:18px;background:linear-gradient(90deg,rgba(8,13,16,.96),rgba(24,35,40,.96),rgba(8,13,16,.96));border-top:2px solid var(--lime);border-bottom:1px solid rgba(255,255,255,.18);box-shadow:0 18px 45px rgba(0,0,0,.55);opacity:0;transition:.35s}.kickoff-teams.show{opacity:1;transform:translate(-50%,0)}.kickoff-teams b{color:var(--lime);font-size:28px;font-style:italic}.kickoff-name{font-size:clamp(16px,3vw,32px);font-weight:900;text-transform:uppercase}.kickoff-name:before{content:"";display:inline-block;width:8px;height:48px;margin-right:12px;vertical-align:middle;background:var(--team)}.home-name{--team:var(--lime)}.away-name{--team:#71e8ff}.scoreboard{position:absolute;z-index:20;top:16px;left:50%;transform:translateX(-50%);display:flex;height:52px;background:rgba(7,12,15,.94);font-weight:900}.scoreboard div{display:flex;align-items:center;padding:0 18px}.scoreboard .score{background:var(--lime);color:#111;font-size:24px}.hud-controls{position:absolute;z-index:20;bottom:18px;left:18px;font-size:12px}.hud-controls b{color:white}.pause{position:absolute;right:18px;top:18px;z-index:21;width:44px;height:44px;border:1px solid rgba(255,255,255,.3);background:rgba(7,12,15,.8);color:white}.touch-controls{display:none;position:absolute;z-index:25;inset:auto 0 18px 0;height:120px;pointer-events:none}.stick{position:absolute;width:100px;height:100px;border:50px solid rgba(255,255,255,.08);border-radius:50%;pointer-events:auto}.stick.left{left:18px}.touch-btn{position:absolute;width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(15,25,30,.7);color:white;font-weight:900;pointer-events:auto}.touch-btn.tackle{right:82px;bottom:-2px}.touch-btn.switch{right:82px;bottom:74px}.touch-btn.pass{right:18px;bottom:74px}.touch-btn.shoot{right:18px;bottom:-2px}.toast{position:absolute;z-index:100;left:50%;bottom:14%;transform:translate(-50%,20px);padding:14px 22px;background:var(--lime);color:#111;font-weight:900;opacity:0;transition:.25s}.toast.show{opacity:1;transform:translate(-50%,0)}
-@media(orientation:portrait){#portraitLock{display:flex!important;position:absolute;inset:0;z-index:1000;background:#080d12;align-items:center;justify-content:center;flex-direction:column;gap:18px;font-size:20px}.portrait-icon{font-size:72px;color:var(--lime)}}@media(orientation:landscape) and (max-height:600px){#game{width:100vw;height:100vh}.pitch{left:0!important;top:17%!important;width:100%!important;height:83%!important;transform:rotateX(24deg)!important}.crowd{height:17%!important}.scoreboard{top:8px;height:44px}.scoreboard div{padding:0 10px}.touch-controls{display:block!important;left:0!important;right:0!important;bottom:8px!important;height:110px}.stick.left{left:12px;width:92px;height:92px}.touch-btn{width:58px;height:58px;font-size:11px}.touch-btn.tackle{right:86px}.touch-btn.switch{right:86px}.touch-btn.pass{right:14px}.touch-btn.shoot{right:14px}.hud-controls{display:none}}@media(max-width:700px){.menu{width:78%;left:5%;top:25%}.menu h1{font-size:40px}.menu-btn{height:52px}.pitch-preview{width:120%;right:-45%}.profile{display:none}.match-panel{grid-template-columns:1fr}.match-teams{height:230px}.pick{height:230px}.topbar h2{font-size:24px}.setting{grid-template-columns:130px 1fr}.touch-controls{display:block}.hud-controls{display:none}.scoreboard div{padding:0 8px}.crowd{height:18%}}
-</style></head><body><div id="app">
-<div class="stadium" id="stadium"><div class="lights"></div><div class="pitch-preview"></div><div class="logo">NOCTURNE <span>FC</span><span class="edition">27 // THE NIGHT SHIFT</span></div><nav class="menu"><h1>Dein Spiel.<span>Deine Nacht.</span></h1><button class="menu-btn" data-screen="kickoff">ANSTOSS</button><button class="menu-btn" data-screen="favorite">FAVORITENTEAM</button><button class="menu-btn" data-screen="settings">EINSTELLUNGEN</button><button class="menu-btn" data-screen="about">ÜBER DAS SPIEL</button></nav><div class="profile">FAVORITENTEAM<br><strong id="favName">NIGHT CITY FC</strong></div></div>
-<section id="kickoff" class="screen"><header class="topbar"><button class="back">‹</button><h2>ANSTOSS</h2></header><div class="panel-scroll"><div class="match-panel"><div class="match-teams"><div class="pick" id="homePick"></div><div class="vs">VS</div><div class="pick" id="awayPick"></div></div><aside><button class="primary" id="startMatch">SPIEL STARTEN</button></aside></div></div></section>
-<section id="favorite" class="screen"><header class="topbar"><button class="back">‹</button><h2>MANNSCHAFTSAUSWAHL</h2></header><div class="panel-scroll"><div class="card-grid" id="teamGrid"></div></div></section>
-<section id="settings" class="screen"><header class="topbar"><button class="back">‹</button><h2>EINSTELLUNGEN</h2></header><div class="panel-scroll"><div class="settings" id="settingsList"></div></div></section>
-<section id="about" class="screen"><header class="topbar"><button class="back">‹</button><h2>ÜBER DAS SPIEL</h2></header><div class="panel-scroll"><h1>NOCTURNE <span style="color:var(--lime)">FC 27</span></h1><p>Eigenständiges Arcade-Fußballspiel für Browser und Mobilgeräte.</p><p>WASD/Pfeile bewegen · Q Sprint · E Pass · F Schuss · R Grätsche · Tab Spielerwechsel · Esc Pause</p></div></section>
-<div id="game"><div id="portraitLock"><div class="portrait-icon">↻</div><strong>BITTE INS QUERFORMAT DREHEN</strong></div><div class="match-view"><div class="crowd" id="crowd"></div><div class="pitch"><div class="box"></div><div class="box top"></div><div id="entities"></div></div></div><div id="kickoffTeams" class="kickoff-teams"><div class="kickoff-name home-name" id="kickoffHome"></div><b>VS</b><div class="kickoff-name away-name" id="kickoffAway"></div></div><div class="scoreboard"><div id="homeName">NC</div><div class="score" id="score">0 - 0</div><div id="awayName">RB</div><div id="clock">00:00</div></div><button class="pause" id="pauseBtn">Ⅱ</button><div class="hud-controls"><b>WASD</b> Bewegung &nbsp; <b>E</b> Pass &nbsp; <b>F</b> Schuss &nbsp; <b>R</b> Grätsche &nbsp; <b>Q</b> Sprint &nbsp; <b>TAB</b> Wechsel</div><div class="touch-controls"><div class="stick left" id="leftStick"></div><button class="touch-btn pass" id="touchPass">PASS</button><button class="touch-btn shoot" id="touchShoot">SCHUSS</button><button class="touch-btn tackle" id="touchTackle">TACK</button><button class="touch-btn switch" id="touchSwitch">WECHSEL</button></div></div><div class="toast" id="toast"></div></div>
-<script>
-const teams=[{name:'Night City FC',short:'NC',rating:84,color:'#d9ff36'},{name:'Riverborough',short:'RB',rating:81,color:'#71e8ff'},{name:'Bayern Munich',short:'BM',rating:88,color:'#ef4a68'},{name:'Madrid Royale',short:'MR',rating:90,color:'#c7a95c'},{name:'London United',short:'LU',rating:86,color:'#e7edf0'},{name:'Milano Rosso',short:'MI',rating:83,color:'#ff5e5e'},{name:'Paris Zenith',short:'PZ',rating:89,color:'#6d84ff'},{name:'Deutschland',short:'DE',rating:84,color:'#f2f2f2'},{name:'Brasilien',short:'BR',rating:88,color:'#ffe23d'},{name:'Frankreich',short:'FR',rating:89,color:'#6e86dc'}];
-let saved=JSON.parse(localStorage.getItem('nfc_save')||'{}'),favorite=saved.favorite||teams[0].name,home=teams.find(t=>t.name===saved.home)||teams[0],away=teams.find(t=>t.name===saved.away)||teams[3],settings=saved.settings||{};
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];function save(){localStorage.setItem('nfc_save',JSON.stringify({...saved,favorite,settings,home:home.name,away:away.name}))}function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}
-$$('.menu-btn').forEach(b=>b.onclick=()=>$('#'+b.dataset.screen).classList.add('active'));$$('.back').forEach(b=>b.onclick=()=>b.closest('.screen').classList.remove('active'));
-function teamGrid(){const g=$('#teamGrid');g.innerHTML='';[...teams].sort((a,b)=>(b.name===favorite)-(a.name===favorite)).forEach(t=>{const c=document.createElement('div');c.className='team-card'+(t.name===favorite?' selected':'');c.innerHTML=`<div class="badge" style="color:${t.color}">${t.short}</div><h3>${t.name}</h3><span style="color:var(--lime)">${t.rating} ★</span>`;c.onclick=()=>{favorite=t.name;if(!saved.favoriteTeam){}save();$('#favName').textContent=t.name;toast(t.name+' als Favorit gespeichert');teamGrid()};g.appendChild(c)})}teamGrid();$('#favName').textContent=favorite;
-function renderPicks(){[['homePick',home],['awayPick',away]].forEach(([id,t])=>{$('#'+id).innerHTML=`<div class="badge" style="color:${t.color}">${t.short}</div><h2>${t.name}</h2><span style="color:var(--lime)">${t.rating} TEAMSTÄRKE</span>`});$('#homeName').textContent=home.short;$('#awayName').textContent=away.short}renderPicks();function pick(side){const a=teams.findIndex(t=>t.name==(side==='home'?home.name:away.name));const n=teams[(a+1)%teams.length];if(side==='home')home=n;else away=n;save();renderPicks()}$('#homePick').onclick=()=>pick('home');$('#awayPick').onclick=()=>pick('away');
-const configs=[['Grafikqualität',['Niedrig','Mittel','Hoch','Ultra'],'quality'],['Auflösung',['Automatisch','1280×720','1920×1080'],'resolution'],['FPS-Limit',[30,60,120],'fps'],['Musiklautstärke','range','music'],['Soundlautstärke','range','sound'],['Spielschwierigkeit',['Anfänger','Amateur','Profi','Weltklasse','Legende'],'difficulty'],['Spielzeit',[4,6,8,10,45],'halftime'],['Kamera',['Broadcast','Dynamisch','Nah'],'camera']];function renderSettings(){const e=$('#settingsList');e.innerHTML='';configs.forEach(([l,o,k])=>{const r=document.createElement('div');r.className='setting';r.innerHTML=`<label>${l}</label>${Array.isArray(o)?`<select>${o.map(v=>`<option>${v}</option>`).join('')}</select>`:'<input type="range" min="0" max="100" value="80">'}`;const c=r.querySelector('select,input');c.onchange=()=>{settings[k]=c.value;save()};e.appendChild(r)})}renderSettings();
-const keys={};let gameRunning=false,paused=false,last=0,clock=0,score=[0,0],selected=0,kickoffPhase=false,players=[],ball={x:50,y:70,vx:0,vy:0,owner:null};
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k==='escape')togglePause();if(k==='tab'){e.preventDefault();switchPlayer()}if(!gameRunning)return;if(k==='e')pass();if(k==='f')shoot();if(k==='r')tackle()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function buildCrowd(){const c=$('#crowd');c.innerHTML='';for(let row=0;row<4;row++){const r=document.createElement('div');r.className='crowd-row';for(let i=0;i<90;i++){const f=document.createElement('div');const team=i%3===0?away:home;f.className='fan '+(i%5===0?'jump':i%7===0?'flag':'sit');f.style.background=team.color;if(f.classList.contains('flag'))f.style.setProperty('--flag',team.color);r.appendChild(f)}c.appendChild(r)}}buildCrowd();
-function setupGame(){const ent=$('#entities');ent.innerHTML='';players=[];for(let team=0;team<2;team++){for(let i=0;i<6;i++){const p={team,x:team?78-Math.cos(i*1.2)*13:22+Math.cos(i*1.2)*13,y:24+i*13};const el=document.createElement('div');el.className='player';el.style.setProperty('--team',team?away.color:home.color);ent.appendChild(el);p.el=el;players.push(p)}const k={team,x:team?92:8,y:72,keeper:true};const el=document.createElement('div');el.className='keeper';el.style.setProperty('--team',team?away.color:home.color);ent.appendChild(el);k.el=el;players.push(k)}const ref=document.createElement('div');ref.className='ref';ref.style.left='52%';ref.style.top='65%';ent.appendChild(ref);const b=document.createElement('div');b.className='ball';ent.appendChild(b);ball.el=b;const field=players.filter(p=>!p.keeper);const ownerTeam=Math.random()<.5?0:1;const candidates=field.filter(p=>p.team===ownerTeam);const owner=candidates[Math.floor(Math.random()*candidates.length)];owner.x=50;owner.y=70;selected=ownerTeam===0?candidates.indexOf(owner):0;ball.owner=owner;ball.x=owner.x;ball.y=owner.y;kickoffPhase=true;setTimeout(()=>kickoffPhase=false,900);score=[0,0];clock=0;updateScore();toast(ownerTeam===0?'ANSTOSS: DU BESITZT DEN BALL':'ANSTOSS: GEGNER BESITZT DEN BALL')} 
-function activePlayer(){const own=players.filter(p=>p.team===0&&!p.keeper);return own[selected%own.length]}function switchPlayer(){const own=players.filter(p=>p.team===0&&!p.keeper);let best=0,bestD=Infinity;own.forEach((p,i)=>{const d=Math.hypot(p.x-ball.x,p.y-ball.y);if(d<bestD){best=i;bestD=d}});selected=best;toast('SPIELERWECHSEL')} 
-function pass(){if(ball.owner?.team!==0){toast('DU HAST DEN BALL NICHT');return}const p=ball.owner;let targets=players.filter(t=>t.team===0&&!t.keeper&&t!==p).sort((a,b)=>{const da=Math.hypot(a.x-p.x,a.y-p.y),db=Math.hypot(b.x-p.x,b.y-p.y);return da-db});let t=targets[Math.min(1,targets.length-1)]||targets[0];if(!t)return;ball.owner=null;ball.vx=(t.x-p.x)*1.15;ball.vy=(t.y-p.y)*1.15;toast('PASS');selected=players.filter(q=>q.team===0&&!q.keeper).indexOf(t)}function shoot(){if(ball.owner?.team!==0){toast('DU HAST DEN BALL NICHT');return}const p=ball.owner;ball.owner=null;ball.vx=(50-p.x)*.85+(Math.random()*8-4);ball.vy=-32-Math.random()*12;toast('SCHUSS')}function tackle(){const p=activePlayer();const opponent=players.find(q=>q.team===1&&!q.keeper&&Math.hypot(q.x-p.x,q.y-p.y)<8);if(opponent&&ball.owner===opponent){if(Math.random()<.55){ball.owner=p;toast('Ball erobert')}else foul(p,opponent)}}
-function foul(attacker,opponent){const x=opponent.x,y=opponent.y;if(x>35&&x<65&&y>68){toast('ELFMETER');ball.owner=null;ball.x=50;ball.y=79}else{toast('FREISTOSS');ball.owner=attacker;ball.x=opponent.x;ball.y=opponent.y}}
-function togglePause(){if(!gameRunning)return;paused=!paused;toast(paused?'PAUSE':'WEITER')}function updateScore(){ $('#score').textContent=score[0]+' - '+score[1];const m=Math.floor(clock/60),s=Math.floor(clock%60);$('#clock').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0') }
-function startMatch(){ $$('.screen').forEach(s=>s.classList.remove('active'));$('#game').style.display='block';gameRunning=true;paused=false;setupGame();$('#kickoffHome').textContent=home.name;$('#kickoffAway').textContent=away.name;$('#kickoffTeams').classList.add('show');setTimeout(()=>$('#kickoffTeams').classList.remove('show'),2600);last=performance.now();requestAnimationFrame(loop)}$('#startMatch').onclick=startMatch;$('#pauseBtn').onclick=togglePause;
-function loop(t){if(!gameRunning)return;if(!paused){const dt=Math.min((t-last)/1000,.03);last=t;clock+=dt*4;updateScore();const p=activePlayer();let dx=0,dy=0;if(keys.w||keys.arrowup)dy-=1;if(keys.s||keys.arrowdown)dy+=1;if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;const sp=(keys.q||keys.shift)?.35:.22,n=Math.hypot(dx,dy)||1;p.x=Math.max(3,Math.min(97,p.x+dx/n*sp));p.y=Math.max(23,Math.min(97,p.y+dy/n*sp));
-for(const q of players){if(q===p||q.keeper)continue;if(q.team===1){const target=ball.owner?.team===0?ball.owner:p;q.x+=Math.sign(target.x-q.x)*.045;q.y+=Math.sign(target.y-q.y)*.045}else if(q.team===0&&ball.owner?.team===1){q.x+=Math.sign(ball.owner.x-q.x)*.025;q.y+=Math.sign(ball.owner.y-q.y)*.025}q.x=Math.max(3,Math.min(97,q.x));q.y=Math.max(23,Math.min(97,q.y));q.el.style.left=q.x+'%';q.el.style.top=q.y+'%'}
-for(const k of players.filter(p=>p.keeper)){k.x+=Math.sign(ball.x-k.x)*.04;k.x=Math.max(k.team?88:4,Math.min(k.team?96:12,k.x));k.el.style.left=k.x+'%';k.el.style.top=k.y+'%'}
-for(const q of players.filter(p=>p.team===1&&!p.keeper)){if(ball.owner===p&&Math.hypot(q.x-p.x,q.y-p.y)<5&&Math.random()<.03){ball.owner=q;ball.vx=0;ball.vy=0;toast('GEGNER EROBERT')}}
-if(ball.owner){ball.x=ball.owner.x+(ball.owner.team?0:1.5);ball.y=ball.owner.y+(ball.owner.team?0:1.5)}else{ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=.988;ball.vy*=.988;if(ball.x<2||ball.x>98){ball.vx*=-.65;ball.x=Math.max(2,Math.min(98,ball.x))}if(ball.y<20||ball.y>98){if(ball.x>34&&ball.x<66){if(ball.y<22||ball.y>98){score[ball.y<22?1:0]++;toast('TOR!');setupGame()}}else{ball.vy*=-.65;ball.y=Math.max(20,Math.min(98,ball.y))}}}
-for(const q of players){q.el.classList.toggle('selected',q===p)}ball.el.style.left=ball.x+'%';ball.el.style.top=ball.y+'%'}requestAnimationFrame(loop)}
-let tx=0,ty=0;const stick=$('#leftStick');function sm(e){e.preventDefault();const r=stick.getBoundingClientRect(),t=e.touches[0];tx=Math.max(-1,Math.min(1,(t.clientX-r.left-r.width/2)/50));ty=Math.max(-1,Math.min(1,(t.clientY-r.top-r.height/2)/50));keys.a=tx<-.3;keys.d=tx>.3;keys.w=ty<-.3;keys.s=ty>.3}stick?.addEventListener('touchstart',sm);stick?.addEventListener('touchmove',sm);stick?.addEventListener('touchend',()=>{keys.a=keys.d=keys.w=keys.s=false});$('#touchPass').onclick=pass;$('#touchShoot').onclick=shoot;$('#touchTackle').onclick=tackle;$('#touchSwitch').onclick=switchPlayer;
-</script></body></html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05090e">
+<title>NOCTURNE FC 27 – The Night Shift</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="ambient" aria-hidden="true"></div>
+
+  <div id="menu-root">
+    <header id="top-brand">
+      <button class="brand" id="brand-home" aria-label="Zum Hauptmenü">
+        <span class="brand-mark">N<span>FC</span></span>
+        <span class="brand-copy"><strong>NOCTURNE FC 27</strong><small>THE NIGHT SHIFT</small></span>
+      </button>
+      <button class="profile-pill" id="profile-pill" hidden>
+        <span class="profile-dot"></span>
+        <span class="profile-copy"><small>MANAGER</small><strong id="profile-name">–</strong></span>
+        <span class="profile-fav" id="profile-fav"></span>
+      </button>
+    </header>
+
+    <!-- Ersteinrichtung -->
+    <section id="screen-onboarding" class="screen onboarding-screen" aria-label="Ersteinrichtung">
+      <div class="onboard-shell">
+        <div class="onboard-hero">
+          <div class="hero-kicker"><i></i> SAISON 27 · NIGHT SHIFT</div>
+          <h1 class="hero-title">DEINE NACHT.<br><span>DEIN SPIEL.</span></h1>
+          <p class="hero-text">Willkommen im Night Shift. Erstelle dein Managerprofil, wähle dein Favoritenteam und bring das Flutlicht zum Brodeln.</p>
+          <div class="hero-points">
+            <div><b>124</b><span>Teams &amp; Kader</span></div>
+            <div><b>43</b><span>Nationalteams</span></div>
+            <div><b>19</b><span>Ligen weltweit</span></div>
+          </div>
+          <div class="onboard-visual" aria-hidden="true">
+            <div class="visual-ring"></div>
+            <div class="visual-ball">27</div>
+          </div>
+        </div>
+        <div class="onboard-panel">
+          <div class="onboard-steps">
+            <span class="onboard-step active" data-step="1"><b>01</b> PROFIL</span>
+            <span class="onboard-step" data-step="2"><b>02</b> FAVORITENTEAM</span>
+          </div>
+          <div class="onboard-pane" id="onboard-step-1">
+            <span class="eyebrow">WILLKOMMEN, MANAGER</span>
+            <h2>Wie sollen wir dich rufen?</h2>
+            <p class="muted">Dein Name wird dauerhaft auf diesem Gerät gespeichert und in jedem Spiel angezeigt.</p>
+            <label class="field-label" for="onboard-name">MANAGERNAME</label>
+            <div class="name-field">
+              <input id="onboard-name" type="text" maxlength="16" autocomplete="nickname" placeholder="z. B. NOCTURNE_27" spellcheck="false">
+              <span id="onboard-count">0/16</span>
+            </div>
+            <p class="field-error" id="onboard-name-error" hidden>Bitte gib einen Namen mit mindestens 2 Zeichen ein.</p>
+            <div class="onboard-quick">
+              <span>VORSCHLÄGE</span>
+              <button type="button" class="chip" data-name="NightOwl">NightOwl</button>
+              <button type="button" class="chip" data-name="Flutlicht27">Flutlicht27</button>
+              <button type="button" class="chip" data-name="Nordkurve">Nordkurve</button>
+              <button type="button" class="chip" data-name="LunaKicker">LunaKicker</button>
+            </div>
+            <button type="button" class="btn-primary btn-wide" id="onboard-next">WEITER ZUM FAVORITENTEAM <span>→</span></button>
+          </div>
+          <div class="onboard-pane" id="onboard-step-2" hidden>
+            <span class="eyebrow">DEIN VEREIN · DEINE FARBEN</span>
+            <h2>Wähle dein Favoritenteam</h2>
+            <div class="onboard-tools">
+              <input id="onboard-search" class="search-input" type="search" placeholder="Team oder Liga suchen …" autocomplete="off">
+              <div class="seg mini" id="onboard-filter">
+                <button type="button" class="active" data-filter="all">ALLE</button>
+                <button type="button" data-filter="national">NATIONAL</button>
+                <button type="button" data-filter="club">LIGEN</button>
+              </div>
+            </div>
+            <div id="onboard-fav-grid" class="fav-grid"></div>
+            <div class="onboard-foot">
+              <button type="button" class="btn-ghost" id="onboard-back">← ZURÜCK</button>
+              <div class="onboard-pick" id="onboard-pick">
+                <span class="onboard-pick-empty">Noch kein Team gewählt</span>
+              </div>
+              <button type="button" class="btn-primary" id="onboard-finish" disabled>KARRIERE STARTEN <span>✦</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hauptmenü -->
+    <section id="screen-home" class="screen home-screen" aria-label="Hauptmenü">
+      <div class="home-layout">
+        <div class="home-main">
+          <div class="hero-kicker"><i></i> WILLKOMMEN ZURÜCK IM NIGHT SHIFT</div>
+          <h1 class="home-title">GUTE NACHT,<br><span id="home-greeting">MANAGER.</span></h1>
+          <p class="home-sub">Das Flutlicht brennt, die Kurve singt. Übernimm das Kommando und schreib deine eigene Fußballnacht.</p>
+          <nav class="home-nav" aria-label="Hauptnavigation">
+            <button type="button" class="nav-btn nav-primary" data-goto="kickoff">
+              <span class="nav-index">01</span>
+              <span class="nav-text"><strong>ANSTOSS</strong><small>Nationalteams, Ligen &amp; Vereine</small></span>
+              <span class="nav-arrow">→</span>
+            </button>
+            <button type="button" class="nav-btn" data-goto="favorite">
+              <span class="nav-index">02</span>
+              <span class="nav-text"><strong>FAVORITENTEAM</strong><small>Verein &amp; Farben wechseln</small></span>
+              <span class="nav-arrow">→</span>
+            </button>
+            <button type="button" class="nav-btn" data-goto="settings">
+              <span class="nav-index">03</span>
+              <span class="nav-text"><strong>EINSTELLUNGEN</strong><small>Grafik, Kamera, Steuerung &amp; Ton</small></span>
+              <span class="nav-arrow">→</span>
+            </button>
+            <button type="button" class="nav-btn" data-goto="about">
+              <span class="nav-index">04</span>
+              <span class="nav-text"><strong>ÜBER DAS SPIEL</strong><small>Modus, Steuerung &amp; Technik</small></span>
+              <span class="nav-arrow">→</span>
+            </button>
+          </nav>
+          <div class="home-meta">
+            <span><b>43</b> Nationalteams</span><span><b>19</b> Ligen</span><span><b>81</b> Stadtvereine</span><span><b>2.232</b> Spieler</span>
+          </div>
+        </div>
+        <aside class="home-side">
+          <div class="fav-card" id="home-fav-card"></div>
+          <div class="tip-card">
+            <span class="eyebrow">TIPP FÜR DEINE NACHT</span>
+            <p id="home-tip">Mit <b>Steilpässen</b> reißt du Abwehrketten auf. Halte <b>Sprint</b> für den entscheidenden Antritt.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ANSTOSS -->
+    <section id="screen-kickoff" class="screen kickoff-screen" aria-label="Anstoß">
+      <header class="topbar">
+        <button type="button" class="back-btn" data-back>←</button>
+        <div class="topbar-title"><span class="eyebrow">MATCH-CENTER</span><h2>ANSTOSS</h2></div>
+        <div class="topbar-actions">
+          <span class="saved-badge" id="kickoff-saved">AUSWAHL GESPEICHERT</span>
+        </div>
+      </header>
+      <div class="kickoff-layout">
+        <aside class="kickoff-side">
+          <div class="side-pick active" id="side-pick-home" data-slot="0">
+            <div class="side-slot-label"><span>HEIM</span><i class="side-dot"></i></div>
+            <div class="side-team" id="side-home"></div>
+          </div>
+          <button type="button" class="swap-btn" id="swap-teams" title="Teams tauschen">⇅ TEAMS TAUCHEN</button>
+          <div class="side-pick" id="side-pick-away" data-slot="1">
+            <div class="side-slot-label"><span>AUSWÄRTS</span><i class="side-dot"></i></div>
+            <div class="side-team" id="side-away"></div>
+          </div>
+          <div class="user-side-row">
+            <span>DU SPIELST ALS</span>
+            <div class="seg mini" id="user-side-toggle">
+              <button type="button" data-userside="0" class="active">HEIM</button>
+              <button type="button" data-userside="1">AUSWÄRTS</button>
+            </div>
+          </div>
+          <div class="match-summary" id="match-summary"></div>
+          <button type="button" class="btn-primary btn-wide btn-start" id="start-match"><span>ANSTOSS</span><b>▶</b></button>
+        </aside>
+        <main class="kickoff-browser">
+          <div class="browser-head">
+            <div class="seg" id="kickoff-mode">
+              <button type="button" data-mode="national" class="active">NATIONALMANNSCHAFTEN <small>43</small></button>
+              <button type="button" data-mode="league">LIGEN &amp; VEREINE <small>19 · 81</small></button>
+            </div>
+            <div class="browser-active-slot">
+              <span>AUSWAHL FÜR</span>
+              <button type="button" class="slot-toggle" id="slot-toggle-home">HEIM</button>
+              <button type="button" class="slot-toggle" id="slot-toggle-away">AUSWÄRTS</button>
+            </div>
+          </div>
+          <div class="browser-tools">
+            <div class="league-rail" id="league-rail"></div>
+            <input id="kickoff-search" class="search-input search-compact" type="search" placeholder="Team suchen …" autocomplete="off">
+          </div>
+          <div id="kickoff-browser-title" class="browser-caption"></div>
+          <div id="kickoff-grid" class="team-grid"></div>
+        </main>
+      </div>
+    </section>
+
+    <!-- EINSTELLUNGEN -->
+    <section id="screen-settings" class="screen settings-screen" aria-label="Einstellungen">
+      <header class="topbar">
+        <button type="button" class="back-btn" data-back>←</button>
+        <div class="topbar-title"><span class="eyebrow">KONTROLLRAUM</span><h2>EINSTELLUNGEN</h2></div>
+        <div class="topbar-actions"><button type="button" class="btn-ghost small" id="reset-settings">STANDARD WIEDERHERSTELLEN</button></div>
+      </header>
+      <div class="settings-scroll">
+        <div class="settings-grid" id="settings-root"></div>
+      </div>
+    </section>
+
+    <!-- ÜBER DAS SPIEL -->
+    <section id="screen-about" class="screen about-screen" aria-label="Über das Spiel">
+      <header class="topbar">
+        <button type="button" class="back-btn" data-back>←</button>
+        <div class="topbar-title"><span class="eyebrow">DAS SPIEL</span><h2>ÜBER NOCTURNE FC 27</h2></div>
+      </header>
+      <div class="about-scroll">
+        <div class="about-hero">
+          <div>
+            <span class="eyebrow">THE NIGHT SHIFT · SAISON 27</span>
+            <h1>DEIN SPIEL.<br><span>DEINE NACHT.</span></h1>
+            <p>Ein eigenständiges 3D-Fußballspiel direkt im Browser – mit prozedural erzeugten Stadien, Fans, Trikots, Wappen und 124 spielbaren Teams. Keine Downloads, keine externen Assets, kein Ballast.</p>
+          </div>
+          <div class="about-stats">
+            <div><b>124</b><span>TEAMS</span></div>
+            <div><b>2.232</b><span>SPIELER</span></div>
+            <div><b>19</b><span>LIGEN</span></div>
+            <div><b>3D</b><span>ENGINE</span></div>
+          </div>
+        </div>
+        <div class="about-grid">
+          <article class="about-card"><span class="eyebrow">01 · UMFRAGE</span><h3>Von der Nationalmannschaft bis zum Stadtverein</h3><p>43 Nationalteams und 81 Vereine aus 19 Ligen weltweit. Jedes Team besitzt eigene Farben, Trikotmuster, Wappen, einen individuellen 18-Mann-Kader und Stärken von 60 bis 91.</p></article>
+          <article class="about-card"><span class="eyebrow">02 · ATMOSPHÄRE</span><h3>Flutlicht, Kurve, Gänsehaut</h3><p>Drei Tribünen mit tausenden animierten Fans, Fahnen, Schals, LED-Banden, Videowürfel und ein Rasen mit echten Torrahmen und Netzen. Bei Toren, Schüssen und Grätschen kocht die Kurve.</p></article>
+          <article class="about-card"><span class="eyebrow">03 · SPIELGEFÜHL</span><h3>Arcade-Fußball mit Tiefe</h3><p>Dynamische Kamera, Körper- und Ballphysik, Torwartflugparaden, Abstoß, Einwurf, Eckball, Halbzeit und Abpfiff. Ballbesitz, Ausdauer und Fähigkeiten deiner Spieler entscheiden über jede Aktion.</p></article>
+          <article class="about-card"><span class="eyebrow">04 · STEUERUNG</span><h3>Desktop &amp; Touch im Querformat</h3><p>Am Computer mit Tastatur, auf Smartphone und Tablet mit virtuellem Stick und Aktionsknöpfen. Pass, Steilpass, Flanke, Schuss, Grätsche, Sprint und Spielerwechsel sind immer direkt erreichbar.</p></article>
+        </div>
+        <div class="controls-table">
+          <div class="controls-col"><span class="eyebrow">TASTATUR</span><h3>Desktop</h3><ul>
+            <li><kbd>W A S D</kbd><span>Bewegung</span></li><li><kbd>SHIFT</kbd><span>Sprint</span></li><li><kbd>E</kbd><span>Pass</span></li><li><kbd>Q</kbd><span>Steilpass</span></li><li><kbd>R</kbd><span>Flanke</span></li><li><kbd>LEERTASTE</kbd><span>Schuss</span></li><li><kbd>F</kbd><span>Grätsche</span></li><li><kbd>TAB</kbd><span>Spielerwechsel</span></li><li><kbd>ESC / P</kbd><span>Pause</span></li>
+          </ul></div>
+          <div class="controls-col"><span class="eyebrow">TOUCH</span><h3>Mobil im Querformat</h3><ul>
+            <li><kbd>STICK</kbd><span>Bewegung &amp; Richtung</span></li><li><kbd>SPRINT</kbd><span>Antritt halten</span></li><li><kbd>PASS</kbd><span>Kurzer Pass</span></li><li><kbd>STEIL</kbd><span>Steilpass in den Lauf</span></li><li><kbd>FLANKE</kbd><span>Hereingabe in den Strafraum</span></li><li><kbd>SCHUSS</kbd><span>Torschuss</span></li><li><kbd>GRÄTSCHE</kbd><span>Ball erobern</span></li><li><kbd>WECHSEL</kbd><span>Nächster Spieler</span></li>
+          </ul></div>
+          <div class="controls-col about-facts"><span class="eyebrow">TECHNIK</span><h3>Unter der Haube</h3><ul>
+            <li><kbd>3D</kbd><span>Lokales Three.js, WebGL</span></li><li><kbd>0</kbd><span>Externe Abhängigkeiten zur Laufzeit</span></li><li><kbd>∞</kbd><span>Prozedurale Wappen, Flaggen &amp; Kader</span></li><li><kbd>4</kbd><span>Grafikstufen: Niedrig bis Ultra</span></li><li><kbd>5</kbd><span>Schwierigkeitsgrade</span></li>
+          </ul></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Team Modal (Favorit ändern) -->
+  <div class="modal" id="team-modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Favoritenteam wählen">
+      <header class="modal-head">
+        <div><span class="eyebrow">FAVORITENTEAM</span><h2>DEIN TEAM, DEINE FARBEN</h2></div>
+        <button type="button" class="icon-close" data-close-modal aria-label="Schließen">✕</button>
+      </header>
+      <div class="modal-tools">
+        <input id="fav-modal-search" class="search-input" type="search" placeholder="Team oder Liga suchen …" autocomplete="off">
+        <div class="seg mini" id="fav-modal-filter">
+          <button type="button" class="active" data-filter="all">ALLE</button>
+          <button type="button" data-filter="national">NATIONAL</button>
+          <button type="button" data-filter="club">LIGEN</button>
+        </div>
+      </div>
+      <div id="fav-modal-grid" class="fav-grid modal-grid"></div>
+    </div>
+  </div>
+
+  <!-- Kader Modal -->
+  <div class="modal" id="squad-modal" hidden>
+    <div class="modal-backdrop" data-close-squad></div>
+    <div class="modal-card squad-card" role="dialog" aria-modal="true" aria-label="Kader">
+      <header class="modal-head">
+        <div><span class="eyebrow" id="squad-eyebrow">KADER</span><h2 id="squad-title">TEAM</h2></div>
+        <button type="button" class="icon-close" data-close-squad aria-label="Schließen">✕</button>
+      </header>
+      <div id="squad-body" class="squad-body"></div>
+    </div>
+  </div>
+
+  <!-- Spiel-Oberfläche -->
+  <div id="game-ui" hidden>
+    <div id="scorebar">
+      <div class="sb-team sb-home">
+        <span class="sb-crest" id="sb-home-crest"></span>
+        <span class="sb-names"><strong id="sb-home-short">HEI</strong><small id="sb-home-name">Heim</small></span>
+      </div>
+      <div class="sb-score"><b id="sb-score">0</b><i>:</i><b id="sb-score-away">0</b></div>
+      <div class="sb-center">
+        <span id="sb-clock">00'</span>
+        <small id="sb-half">1. HALBZEIT</small>
+      </div>
+      <div class="sb-team sb-away">
+        <span class="sb-names"><strong id="sb-away-short">AUS</strong><small id="sb-away-name">Auswärts</small></span>
+        <span class="sb-crest" id="sb-away-crest"></span>
+      </div>
+    </div>
+    <div id="possession-bar" aria-hidden="true"><i id="poss-home"></i><i id="poss-away"></i></div>
+
+    <div id="player-chip">
+      <div class="pc-num" id="pc-num">10</div>
+      <div class="pc-info">
+        <strong id="pc-name">Spieler</strong>
+        <span id="pc-meta">ST · 85</span>
+        <div class="pc-stamina"><i id="pc-stamina"></i></div>
+      </div>
+    </div>
+
+    <div id="hud-prompt" hidden></div>
+    <button type="button" id="pause-btn" aria-label="Pause">Ⅱ</button>
+
+    <div id="desktop-hints">
+      <span><kbd>WASD</kbd> Bewegung</span>
+      <span><kbd>SHIFT</kbd> Sprint</span>
+      <span><kbd>E</kbd> Pass</span>
+      <span><kbd>Q</kbd> Steilpass</span>
+      <span><kbd>R</kbd> Flanke</span>
+      <span><kbd>LEER</kbd> Schuss</span>
+      <span><kbd>F</kbd> Grätsche</span>
+      <span><kbd>TAB</kbd> Wechsel</span>
+    </div>
+
+    <div id="touch-controls">
+      <div id="stick-zone">
+        <div id="stick-base"><div id="stick-knob"></div></div>
+      </div>
+      <div id="touch-pad">
+        <button type="button" class="tbtn t-sprint" data-action="sprintHold">SPRINT</button>
+        <button type="button" class="tbtn t-switch" data-action="switch">WECHSEL</button>
+        <button type="button" class="tbtn t-pass" data-action="pass">PASS</button>
+        <button type="button" class="tbtn t-through" data-action="through">STEIL</button>
+        <button type="button" class="tbtn t-cross" data-action="cross">FLANKE</button>
+        <button type="button" class="tbtn t-tackle" data-action="tackle">GRÄTSCHE</button>
+        <button type="button" class="tbtn t-shoot" data-action="shoot">SCHUSS</button>
+      </div>
+    </div>
+
+    <div id="match-banner" hidden><small id="banner-sub">NOCTURNE FC 27</small><strong id="banner-title">ANSTOSS</strong></div>
+
+    <div id="goal-overlay" class="game-overlay" hidden>
+      <div class="goal-rays"></div>
+      <div class="goal-kicker" id="goal-kicker">TOR FÜR NOCTURNE FC</div>
+      <div class="goal-word">TOR<span>!</span></div>
+      <div class="goal-scorer" id="goal-scorer">#10 Spieler · 23'</div>
+      <div class="goal-score" id="goal-score">1 : 0</div>
+    </div>
+
+    <div id="halftime-overlay" class="game-overlay halftime-overlay" hidden>
+      <div class="half-card">
+        <span class="eyebrow">DIE KURVE HOLT LUFT</span>
+        <h2>HALBZEIT</h2>
+        <div class="half-score" id="halftime-score">0 : 0</div>
+        <p id="halftime-text">Gleich geht es weiter – bleib dran!</p>
+      </div>
+    </div>
+
+    <div id="fulltime-overlay" class="game-overlay fulltime-overlay" hidden>
+      <div class="full-card">
+        <span class="eyebrow" id="full-eyebrow">ABPFIFF · SPIELENDE</span>
+        <h2 id="full-result">SIEG</h2>
+        <div class="full-score" id="full-score">0 : 0</div>
+        <div class="full-teams" id="full-teams">HEIM vs. AUSWÄRTS</div>
+        <div class="full-stats">
+          <div><span>BALLBESITZ</span><b id="full-possession">50%</b></div>
+          <div><span>DEIN TEAM</span><b id="full-team">–</b></div>
+          <div><span>SPIELZEIT</span><b id="full-time">4 MIN</b></div>
+        </div>
+        <div class="full-actions">
+          <button type="button" class="btn-primary" id="full-rematch">NOCHMAL SPIELEN</button>
+          <button type="button" class="btn-ghost" id="full-menu">HAUPTMENÜ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="game-overlay pause-overlay" hidden>
+      <div class="pause-card">
+        <span class="eyebrow">SPIELUNTERBRECHUNG</span>
+        <h2>PAUSE</h2>
+        <div class="pause-score" id="pause-score">0 : 0</div>
+        <p class="muted" id="pause-sub">NOCTURNE FC 27 · NIGHT SHIFT</p>
+        <div class="pause-actions">
+          <button type="button" class="btn-primary" id="resume-game">WEITERSPIELEN ▶</button>
+          <button type="button" class="btn-ghost" id="restart-game">NEU STARTEN</button>
+          <button type="button" class="btn-ghost" id="quit-game">ZUM HAUPTMENÜ</button>
+        </div>
+        <div class="pause-hints"><kbd>WASD</kbd> Bewegung <kbd>SHIFT</kbd> Sprint <kbd>E</kbd> Pass <kbd>Q</kbd> Steilpass <kbd>R</kbd> Flanke <kbd>LEER</kbd> Schuss <kbd>F</kbd> Grätsche <kbd>TAB</kbd> Wechsel</div>
+      </div>
+    </div>
+
+    <div id="intro-overlay" hidden>
+      <div class="intro-kicker">NOCTURNE FC 27 · THE NIGHT SHIFT</div>
+      <div class="intro-matchup">
+        <div class="intro-team"><span id="intro-home-crest"></span><strong id="intro-home-name">HEIM</strong></div>
+        <b>VS</b>
+        <div class="intro-team"><span id="intro-away-crest"></span><strong id="intro-away-name">AUSWÄRTS</strong></div>
+      </div>
+    </div>
+
+    <div id="portrait-lock"><div class="rotate-icon">↻</div><strong>BITTE INS QUERFORMAT DREHEN</strong><span>NOCTURNE FC 27 läuft im Querformat.</span></div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="boot">
+    <div class="boot-mark">N<span>FC</span></div>
+    <strong>NOCTURNE FC 27</strong>
+    <small>STADION WIRD VORBEREITET …</small>
+    <div class="boot-bar"><i></i></div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

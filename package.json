@@ -1,0 +1,7 @@
+{
+  "name": "nocturne-fc-27",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NOCTURNE FC 27 – browser football game with procedural Three.js 3D stadium, players and match engine"
+}
