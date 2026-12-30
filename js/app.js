@@ -545,6 +545,7 @@ function startMatch() {
   } catch (err) {
     console.error(err); showToast('Match konnte nicht gestartet werden', 3000); quitToMenu(); return;
   }
+  if (!minimapRunning) { minimapRunning = true; requestAnimationFrame(drawMinimapFrame); }
   audio.startCrowd();
 }
 function togglePause(force) {
@@ -618,6 +619,61 @@ function updateHUD(h) {
   const promptEl = $('#hud-prompt');
   const showPrompt = !!h.prompt && (h.state === 'live' || h.state === 'kickoff') && !state.paused;
   promptEl.hidden = !showPrompt; if (showPrompt && promptEl.textContent !== h.prompt) promptEl.textContent = h.prompt;
+}
+let minimapRunning = false;
+function drawMinimapFrame() {
+  if (!state.inMatch || !engine || !state.match) { minimapRunning = false; return; }
+  requestAnimationFrame(drawMinimapFrame);
+  if (typeof engine.getMinimapData !== 'function') return;
+  const canvas = $('#minimap-canvas'); if (!canvas) return;
+  const ctx = canvas.getContext('2d'); if (!ctx) return;
+  const W = canvas.width, H = canvas.height, d = engine.getMinimapData();
+  ctx.clearRect(0, 0, W, H);
+  // pitch geometry (keeps true 105:68 proportions inside the panel)
+  const fw = Math.min(W - 22, (H - 20) * (105 / 68)), fh = fw * (68 / 105);
+  const x0 = (W - fw) / 2, y0 = (H - fh) / 2;
+  const mx = x => x0 + (x + d.halfX) / (2 * d.halfX) * fw;
+  const mz = z => y0 + (z + d.halfZ) / (2 * d.halfZ) * fh;
+  // grass with mowing bands
+  ctx.fillStyle = '#0e3a25'; ctx.fillRect(x0, y0, fw, fh);
+  const bands = 10, bw = fw / bands;
+  for (let i = 0; i < bands; i++) { ctx.fillStyle = i % 2 ? 'rgba(38,120,72,.6)' : 'rgba(24,94,56,.6)'; ctx.fillRect(x0 + i * bw, y0, bw + .5, fh); }
+  // markings
+  ctx.strokeStyle = 'rgba(235,255,240,.42)'; ctx.lineWidth = 1.1;
+  ctx.strokeRect(x0 + 1, y0 + 1, fw - 2, fh - 2);
+  ctx.beginPath(); ctx.moveTo(x0 + fw / 2, y0); ctx.lineTo(x0 + fw / 2, y0 + fh); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x0 + fw / 2, y0 + fh / 2, fh * .16, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x0 + fw / 2, y0 + fh / 2, 1.6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(235,255,240,.55)'; ctx.fill();
+  const boxW = fw * .155, boxH = fh * .52, sixW = fw * .055, sixH = fh * .26;
+  ctx.strokeRect(x0, y0 + (fh - boxH) / 2, boxW, boxH);
+  ctx.strokeRect(x0 + fw - boxW, y0 + (fh - boxH) / 2, boxW, boxH);
+  ctx.strokeRect(x0, y0 + (fh - sixH) / 2, sixW, sixH);
+  ctx.strokeRect(x0 + fw - sixW, y0 + (fh - sixH) / 2, sixW, sixH);
+  // goals
+  ctx.fillStyle = 'rgba(217,255,54,.65)'; ctx.fillRect(x0 - 3, y0 + fh / 2 - fh * .09, 3, fh * .18);
+  ctx.fillStyle = 'rgba(255,77,125,.7)'; ctx.fillRect(x0 + fw, y0 + fh / 2 - fh * .09, 3, fh * .18);
+  // player dots (opponents first, user team on top)
+  const dotAt = (p, color, r) => {
+    const px = mx(p.x), py = mz(p.z);
+    if (p.selected) {
+      ctx.beginPath(); ctx.arc(px, py, r + 3.6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, r + 5.6, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(217,255,54,.35)'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+    if (p.isGK) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.stroke(); } else { ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = .9; ctx.stroke(); }
+  };
+  for (const p of d.players) if (!p.user) dotAt(p, '#ff4d7d', p.selected ? 3.8 : 2.9);
+  for (const p of d.players) if (p.user) dotAt(p, p.selected ? '#eaff7a' : '#d9ff36', p.selected ? 4 : 3);
+  // ball + short velocity streak
+  const bx = mx(d.ball.x), by = mz(d.ball.z);
+  const spd = Math.hypot(d.ball.vx, d.ball.vz);
+  if (spd > 2) {
+    const k = Math.min(9, spd * .22) / (spd || 1);
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + d.ball.vx * k * (fw / (2 * d.halfX)), by + d.ball.vz * k * (fh / (2 * d.halfZ))); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(bx, by, 3.6, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; ctx.stroke();
 }
 function showGoal(p) {
   hideBanner(); clearTimeout(gameTimers.goal);
