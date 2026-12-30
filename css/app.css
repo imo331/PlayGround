@@ -418,20 +418,28 @@ body.touch-mode #desktop-hints{display:none}
 #stick-base:before{left:50%;top:12px;bottom:12px;width:1px}
 #stick-base:after{top:50%;left:12px;right:12px;height:1px}
 #stick-knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#f0ff9a,var(--lime) 55%,#9bbd1d);border:2px solid rgba(255,255,255,.55);box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 20px rgba(217,255,54,.25);will-change:transform;pointer-events:none}
-#touch-pad{position:absolute;right:calc(8px + var(--safe-r));bottom:calc(6px + var(--safe-b));width:452px;height:204px;z-index:20;pointer-events:none}
-.tbtn{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.42);background:radial-gradient(circle at 36% 28%,rgba(48,72,88,.86),rgba(8,16,23,.86) 68%);color:#fff;font-size:11px;font-weight:900;letter-spacing:.8px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.6);backdrop-filter:blur(7px);box-shadow:0 8px 18px rgba(0,0,0,.42),inset 0 2px 0 rgba(255,255,255,.24),inset 0 -3px 6px rgba(0,0,0,.32);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .07s,background .1s,color .1s,box-shadow .1s}
-.tbtn.pressed,.tbtn:active{transform:scale(.9);background:rgba(255,255,255,.28);box-shadow:0 2px 8px rgba(0,0,0,.35),inset 0 2px 8px rgba(0,0,0,.28)}
+#touch-pad{--k:1;position:absolute;right:calc(8px + var(--safe-r));bottom:calc(6px + var(--safe-b));width:calc(486px * var(--k));height:calc(264px * var(--k));z-index:20;pointer-events:none;transition:opacity .15s}
+.touch-set{position:absolute;inset:0;display:none;pointer-events:none}
+#touch-pad[data-mode="attack"] .touch-set.attack{display:block}
+#touch-pad[data-mode="defense"] .touch-set.defense{display:block}
+/* FC-Mobile-style circular action pad: charcoal disc, coloured inner ring,
+   machined outer notched ring. */
+.tbtn{--ring:#cfd3d6;--glow:rgba(210,214,218,.25);position:absolute;border-radius:50%;border:calc(4px * var(--k)) solid var(--ring);background:radial-gradient(circle at 50% 30%,#565c5f 0%,#33383b 38%,#202325 68%,#121415 100%);color:#fff;font-family:var(--ui,system-ui,sans-serif);font-size:calc(12px * var(--k));font-weight:900;letter-spacing:.4px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.12;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5);box-shadow:0 0 calc(18px * var(--k)) var(--glow),0 calc(9px * var(--k)) calc(18px * var(--k)) rgba(0,0,0,.5),inset 0 calc(2px * var(--k)) calc(4px * var(--k)) rgba(255,255,255,.16),inset 0 calc(-9px * var(--k)) calc(16px * var(--k)) rgba(0,0,0,.55);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .06s,filter .08s;padding:0}
+.tbtn::before{content:"";position:absolute;inset:calc(-10px * var(--k));border-radius:50%;background:repeating-conic-gradient(from -6deg,#f0f2f3 0deg 27deg,#b9bfc2 27deg 29deg,#5f6569 29deg 32deg,#e4e7e8 32deg 36deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));opacity:.96;filter:drop-shadow(0 calc(2px * var(--k)) calc(3px * var(--k)) rgba(0,0,0,.55));pointer-events:none}
+.tbtn::after{content:"";position:absolute;inset:calc(-4px * var(--k));border-radius:50%;background:#0b0d0e;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
+.tbtn span{position:relative;z-index:1;display:block;padding:0 6px;pointer-events:none;white-space:nowrap}
+.tbtn.pressed,.tbtn:active,.tbtn.held{transform:scale(.93);filter:brightness(1.22);box-shadow:0 0 calc(24px * var(--k)) var(--glow),0 calc(2px * var(--k)) calc(8px * var(--k)) rgba(0,0,0,.45),inset 0 calc(2px * var(--k)) calc(8px * var(--k)) rgba(0,0,0,.45)}
 .tbtn[disabled]{opacity:.35}
-.t-shoot{right:6px;bottom:8px;width:92px;height:92px;background:radial-gradient(circle at 36% 28%,#f6ffb4,#d9ff36 46%,#a9cf1b 100%);color:#0a0e05;border:2.5px solid rgba(255,255,255,.85);font-size:12px;letter-spacing:1.2px;text-shadow:none;box-shadow:0 10px 24px rgba(0,0,0,.48),0 0 28px rgba(217,255,54,.36),inset 0 2px 0 rgba(255,255,255,.7)}
-.t-shoot.pressed,.t-shoot:active{background:#f2ff9f;color:#0a0e05;box-shadow:0 2px 10px rgba(0,0,0,.4),0 0 14px rgba(217,255,54,.3)}
-.t-pass{right:102px;bottom:12px;width:74px;height:74px;border-color:rgba(113,232,255,.8);color:#d6f7ff;font-size:11px;background:radial-gradient(circle at 36% 28%,rgba(34,92,110,.9),rgba(6,22,30,.88) 68%)}
-.t-through{right:116px;bottom:90px;width:64px;height:64px;border-color:rgba(113,232,255,.55);font-size:10px}
-.t-cross{right:184px;bottom:88px;width:62px;height:62px;font-size:10px}
-.t-tackle{right:252px;bottom:80px;width:66px;height:66px;border-color:rgba(255,77,125,.75);color:#ffd4df;font-size:8.5px;background:radial-gradient(circle at 36% 28%,rgba(104,32,54,.9),rgba(26,8,14,.88) 68%)}
-.t-press{right:324px;bottom:26px;width:58px;height:58px;border-color:rgba(255,77,125,.45);color:#ffc2d1;font-size:8px}
-.t-switch{right:252px;bottom:8px;width:60px;height:60px;font-size:9px;border-color:rgba(255,255,255,.32)}
-.t-sprint{right:182px;bottom:8px;width:66px;height:66px;border-color:rgba(255,200,87,.75);color:#ffe3ad;font-size:9.5px;background:radial-gradient(circle at 36% 28%,rgba(96,72,28,.9),rgba(28,20,6,.88) 68%)}
-.t-sprint.held{background:radial-gradient(circle at 36% 28%,#ffe6a8,#ffc857);color:#171004;border-color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4),0 0 20px rgba(255,200,87,.45)}
+.tbtn[data-action="shoot"],.tbtn[data-action="clear"]{--ring:#ff8b2b;--glow:rgba(255,139,43,.42)}
+.tbtn[data-action="tackle"]{--ring:#ff5a46;--glow:rgba(255,90,70,.42)}
+.tbtn[data-action="through"],.tbtn[data-action="press"]{--ring:#ffd23e;--glow:rgba(255,210,62,.36)}
+.tbtn[data-action="pass"],.tbtn[data-action="switch"]{--ring:#3aa7ff;--glow:rgba(58,167,255,.4)}
+.tbtn[data-action="sprintSkill"]{--ring:#62d94c;--glow:rgba(98,217,76,.4)}
+/* pad geometry: primary + sprint large on the right, pass/through left arc */
+.t-primary{right:calc(10px * var(--k));top:calc(4px * var(--k));width:calc(112px * var(--k));height:calc(112px * var(--k));font-size:calc(15px * var(--k));letter-spacing:.7px}
+.t-sprint{right:calc(10px * var(--k));bottom:calc(4px * var(--k));width:calc(116px * var(--k));height:calc(116px * var(--k));font-size:calc(13px * var(--k));letter-spacing:.5px}
+.t-pass,.t-switch{right:calc(160px * var(--k));bottom:calc(6px * var(--k));width:calc(92px * var(--k));height:calc(92px * var(--k));font-size:calc(13px * var(--k))}
+.t-through,.t-press{right:calc(176px * var(--k));top:calc(20px * var(--k));width:calc(88px * var(--k));height:calc(88px * var(--k));font-size:calc(12px * var(--k))}
 
 /* banners and overlays */
 #match-banner{position:absolute;left:50%;top:20%;transform:translate(-50%,-10px);z-index:55;min-width:min(430px,80vw);text-align:center;padding:14px 42px 15px;background:linear-gradient(90deg,transparent,rgba(5,11,16,.92) 16%,rgba(5,11,16,.92) 84%,transparent);pointer-events:none;opacity:0;transition:opacity .25s,transform .25s}
@@ -721,13 +729,13 @@ body.touch-mode #desktop-hints{display:none}
   #stick-zone{width:154px;height:146px;left:calc(4px + var(--safe-l));bottom:calc(2px + var(--safe-b))}
   #stick-base{width:108px;height:108px;left:16px;bottom:12px}
   #stick-knob{width:48px;height:48px;margin:-24px 0 0 -24px}
-  #touch-pad{width:392px;height:156px;right:calc(4px + var(--safe-r));bottom:calc(2px + var(--safe-b))}
+  #touch-pad{--k:.8;right:calc(4px + var(--safe-r));bottom:calc(2px + var(--safe-b))}
   #minimap{top:calc(56px + var(--safe-t));left:calc(7px + var(--safe-l));width:126px;height:84px;padding:3px}
   #minimap .mm-label{font-size:6px;top:4px;right:5px}
   .full-card{width:min(500px,94vw)}
 }
 @media (max-height:390px) and (orientation:landscape){
-  #touch-pad{transform:scale(.88);transform-origin:100% 100%;right:0;bottom:0}
+  #touch-pad{--k:.74;right:0;bottom:0}
   #stick-zone{transform:scale(.88);transform-origin:0 100%;left:0;bottom:0}
   #minimap{width:112px;height:75px}
   #scorebar{height:38px}

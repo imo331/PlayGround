@@ -319,15 +319,19 @@
       <div id="stick-zone">
         <div id="stick-base"><div id="stick-knob"></div></div>
       </div>
-      <div id="touch-pad">
-        <button type="button" class="tbtn t-sprint" data-action="sprintHold">SPRINT</button>
-        <button type="button" class="tbtn t-switch" data-action="switch">WECHSEL</button>
-        <button type="button" class="tbtn t-pass" data-action="pass">PASS</button>
-        <button type="button" class="tbtn t-through" data-action="through">STEIL</button>
-        <button type="button" class="tbtn t-cross" data-action="cross">FLANKE</button>
-        <button type="button" class="tbtn t-tackle" data-action="tackle">GRÄTSCHE</button>
-        <button type="button" class="tbtn t-press" data-action="press">PRESSEN</button>
-        <button type="button" class="tbtn t-shoot" data-action="shoot">SCHUSS</button>
+      <div id="touch-pad" data-mode="attack">
+        <div class="touch-set attack">
+          <button type="button" class="tbtn t-primary" id="tbtn-attack-primary" data-action="shoot"><span>SHOOT</span></button>
+          <button type="button" class="tbtn t-through" data-action="through"><span>THROUGH</span></button>
+          <button type="button" class="tbtn t-pass" data-action="pass"><span>PASS</span></button>
+          <button type="button" class="tbtn t-sprint" data-action="sprintSkill"><span>SPRINT<br>&amp; SKILL</span></button>
+        </div>
+        <div class="touch-set defense">
+          <button type="button" class="tbtn t-primary" data-action="tackle"><span>TACKLE</span></button>
+          <button type="button" class="tbtn t-press" data-action="press"><span>PRESS</span></button>
+          <button type="button" class="tbtn t-switch" data-action="switch"><span>SWITCH</span></button>
+          <button type="button" class="tbtn t-sprint" data-action="sprintSkill"><span>SPRINT</span></button>
+        </div>
       </div>
     </div>
 

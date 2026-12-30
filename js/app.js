@@ -524,6 +524,7 @@ function startMatch() {
   state.paused = false; state.inMatch = true; state.keys = Object.create(null);
   $('#menu-root').hidden = true; $('#team-modal').hidden = true; $('#squad-modal').hidden = true;
   $('#game-ui').hidden = false; document.body.classList.add('in-game'); startTouchModeIfNeeded();
+  const tp = $('#touch-pad'); if (tp) tp.dataset.mode = 'attack';
   // scoreboard
   $('#sb-home-crest').innerHTML = crestMarkup(home); $('#sb-away-crest').innerHTML = crestMarkup(away);
   $('#sb-home-short').textContent = home.short || home.code || 'HEI'; $('#sb-away-short').textContent = away.short || away.code || 'AUS';
@@ -619,6 +620,30 @@ function updateHUD(h) {
   const promptEl = $('#hud-prompt');
   const showPrompt = !!h.prompt && (h.state === 'live' || h.state === 'kickoff') && !state.paused;
   promptEl.hidden = !showPrompt; if (showPrompt && promptEl.textContent !== h.prompt) promptEl.textContent = h.prompt;
+  updateTouchContext(h);
+}
+/* Touch pad swaps between attacking (SHOOT/THROUGH/PASS/SPRINT & SKILL) and
+   defending (TACKLE/PRESS/SWITCH/SPRINT) depending on who has the ball. */
+function updateTouchContext(h) {
+  const pad = $('#touch-pad'); if (!pad || !engine) return;
+  const b = engine.ball, us = state.match ? state.match.userSide : 0;
+  let attack;
+  if (h.hasBall || h.keeperHasBall) attack = true;
+  else if (b && !b.owner && b.passTarget && b.passTeam === us && b.passTarget.team === us) attack = true;
+  else if (h.state === 'intro' || h.state === 'halftime' || h.state === 'fulltime') attack = pad.dataset.mode !== 'defense';
+  else attack = false;
+  const mode = attack ? 'attack' : 'defense';
+  if (pad.dataset.mode !== mode) pad.dataset.mode = mode;
+  if (attack && b && b.owner) {
+    const dir = engine.dir[us] || 1;
+    const ownHalf = b.owner.isGK || b.owner.x * dir < -2;
+    const btn = $('#tbtn-attack-primary'); if (!btn) return;
+    const action = ownHalf ? 'clear' : 'shoot';
+    if (btn.dataset.action !== action) btn.dataset.action = action;
+    const label = ownHalf ? 'CLEAR' : 'SHOOT';
+    const sp = btn.firstElementChild;
+    if (sp && sp.textContent !== label) sp.textContent = label;
+  }
 }
 let minimapRunning = false;
 function drawMinimapFrame() {
@@ -762,11 +787,14 @@ function setupTouch() {
   zone.addEventListener('contextmenu', e => e.preventDefault());
 
   $$('#touch-pad .tbtn').forEach(btn => {
-    const action = btn.dataset.action;
+    let active = false, downAt = 0;
     btn.addEventListener('pointerdown', e => {
       if (!state.inMatch) return; e.preventDefault(); e.stopPropagation();
-      if (state.paused) return;
-      if (action === 'sprintHold') {
+      if (state.paused || active) return;
+      const action = btn.dataset.action;
+      active = true; downAt = performance.now();
+      if (action === 'sprintSkill') {
+        // Hold to sprint; a quick tap fires a skill move on release.
         state.touchSprint = true; btn.classList.add('held'); if (engine) engine.setSprint(true);
         try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         return;
@@ -775,10 +803,17 @@ function setupTouch() {
       if (engine) engine.triggerAction(action);
       if (navigator.vibrate) { try { navigator.vibrate(7); } catch (err) { /* ignore */ } }
     });
-    const release = () => {
-      if (action === 'sprintHold') {
-        state.touchSprint = false; btn.classList.remove('held');
-        if (engine && !state.sprintKey) engine.setSprint(false);
+    const release = e => {
+      if (!active) return;
+      active = false;
+      const action = btn.dataset.action;
+      if (action === 'sprintSkill') {
+        btn.classList.remove('held');
+        state.touchSprint = false; if (engine && !state.sprintKey) engine.setSprint(false);
+        if (e && e.type === 'pointerup' && performance.now() - downAt < 260 && engine) {
+          engine.triggerAction('skill');
+          if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) { /* ignore */ } }
+        }
       } else btn.classList.remove('pressed');
     };
     btn.addEventListener('pointerup', release); btn.addEventListener('pointercancel', release); btn.addEventListener('lostpointercapture', release);
