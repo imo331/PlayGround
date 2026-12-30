@@ -219,16 +219,26 @@ export class MatchEngine {
         const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz) || 1;
         const align = (dx * aimX + dz * aimZ) / dist;
         const forward = (q.x - p.x) * this.dir[p.team];
-        let score = align * 2.4 - dist * .012 + (q.role === 'FW' ? .18 : q.role === 'MF' ? .08 : 0);
+        let lane = 99, open = 14;
+        for (const o of this.players) {
+          if (o.team === p.team || o.isGK) continue;
+          const od = Math.hypot(o.x - q.x, o.z - q.z); if (od < open) open = od;
+          const t = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / (dist * dist), 0, 1);
+          const ld = Math.hypot(o.x - (p.x + dx * t), o.z - (p.z + dz * t)); if (ld < lane) lane = ld;
+        }
+        let score = align * 2.7 - dist * .012 + (q.role === 'FW' ? .18 : q.role === 'MF' ? .08 : 0) + open * .09;
         if (mode === 'through') score = align * 1.8 + forward * .07 + (q.role === 'FW' ? .45 : q.role === 'MF' ? .2 : 0) - Math.abs(dz - p.z) * .012;
         if (align < -.28) score -= 1.3;
+        if (lane < 2.2) score -= (2.2 - lane) * 1.6;
+        if (open < 2.2) score -= (2.2 - open) * 1.0;
         return { q, score, dist };
       }).sort((a, c) => c.score - a.score);
-      target = scored[0].q; tx = target.x + target.vx * .18; tz = target.z + target.vz * .18;
-      if (mode === 'through') { tx = target.x + this.dir[p.team] * 5.2; tz = target.z + (target.vz || 0) * .2; }
+      target = scored[0].q; tx = target.x + target.vx * .38; tz = target.z + target.vz * .38;
+      if (mode === 'through') { tx = target.x + this.dir[p.team] * 6.0 + target.vx * .3; tz = target.z + (target.vz || 0) * .3; }
       const dist = Math.hypot(tx - p.x, tz - p.z);
       speed = clamp((mode === 'through' ? 11 : 9) + dist * .44 + p.data.stats.passing * .03, 11.5, mode === 'through' ? 27 : 25);
     }
+    if (this.kickoffPassRequired) loft = true; // chip the kickoff pass over the first pressing line
     const dist = Math.hypot(tx - p.x, tz - p.z);
     const err = ((99 - p.data.stats.passing) / 100) * (0.55 + dist * .035) * (mode === 'through' ? 1.0 : .7) * (1.25 - acc * .35);
     const perpX = -((tz - p.z) / (dist || 1)), perpZ = (tx - p.x) / (dist || 1);
@@ -280,10 +290,17 @@ export class MatchEngine {
   }
   aiKickoffPass(owner) {
     if (!owner) return;
-    const mates = this.players.filter(q => q.team === owner.team && !q.isGK && q !== owner && Math.hypot(q.x - owner.x, q.z - owner.z) < 28).sort((a, b) => Math.hypot(a.x - owner.x, a.z - owner.z) - Math.hypot(b.x - owner.x, b.z - owner.z));
-    const target = mates[0] || this.players.find(q => q.team === owner.team && !q.isGK && q !== owner);
+    const mates = this.players.filter(q => q.team === owner.team && !q.isGK && q !== owner && Math.hypot(q.x - owner.x, q.z - owner.z) < 30);
+    const opps = this.players.filter(q => q.team !== owner.team && !q.isGK);
+    const scored = mates.map(q => {
+      const d = Math.hypot(q.x - owner.x, q.z - owner.z);
+      let open = 14; for (const o of opps) { const od = Math.hypot(o.x - q.x, o.z - q.z); if (od < open) open = od; }
+      return { q, score: open * .8 - Math.abs(d - 12) * .08 };
+    }).sort((a, b) => b.score - a.score);
+    const target = scored[0]?.q || this.players.find(q => q.team === owner.team && !q.isGK && q !== owner);
     if (!target) return;
-    this.kickBall(owner, target.x, target.z, { target, speed: 13.5, kind: 'pass' });
+    const dist = Math.hypot(target.x - owner.x, target.z - owner.z);
+    this.kickBall(owner, target.x, target.z, { target, speed: clamp(11 + dist * .32, 13, 20), loft: true, kind: 'pass' });
     this.kickoffPassRequired = false;
   }
   awardRestart(team, x, z, label, { keeper = false } = {}) {
@@ -471,9 +488,15 @@ export class MatchEngine {
         continue;
       }
       if (b.y > 1.5) continue;
+      const isTarget = !!(b.passTarget && b.passTarget === p && b.passTeam === p.team);
       if (b.isShot && speed > 19) continue;
-      if (p.team === b.passTeam && b.passTarget && b.passTarget !== p && speed > 9) continue;
-      const reach = p.slideTimer > 0 ? 1.05 : .98;
+      if (p.team === b.passTeam && b.passTarget && !isTarget && speed > 8) continue;
+      if (p.team !== b.passTeam && speed > 10) {
+        // fast passes can only be cut out when the defender is right on the ball or in its path
+        const along = ((b.x - p.x) * b.vx + (b.z - p.z) * b.vz) / (speed || 1);
+        if (along < -.35) continue;
+      }
+      const reach = p.slideTimer > 0 ? 1.05 : isTarget ? 1.08 : (p.team === b.passTeam ? .98 : (speed > 10 ? .44 : .74));
       if (dist < reach && dist < bestD) { best = p; bestD = dist; }
     }
     if (best) {
@@ -590,7 +613,7 @@ export class MatchEngine {
     if (owner.pickupCooldown > .22) return;
     const diff = defender.data.stats.defending - (owner.data.stats.dribbling * .7 + owner.data.stats.physical * .3);
     let chance = clamp(.2 + diff * .005 + this.ai.ai * .07, .1, .58);
-    if (defender.team === this.userSide) chance += .08;
+    if (defender.team === this.userSide && this.ai.ai < 1) chance += .08;
     if (Math.random() < chance) this.stealBall(defender, owner);
   }
   aiKeeperDistribute(p) {
@@ -622,34 +645,43 @@ export class MatchEngine {
     const mates = this.players.filter(q => q.team === p.team && !q.isGK && q !== p);
     if (!mates.length) return false;
     const opps = this.players.filter(q => q.team !== p.team && !q.isGK);
-    const scored = mates.map(q => {
-      const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz);
-      if (dist < 3.5 || dist > 46) return { q, score: -99, dist };
+    const openness = (q, dx, dz, dist) => {
       let open = 14, lane = 99;
       for (const o of opps) {
         const od = Math.hypot(o.x - q.x, o.z - q.z); if (od < open) open = od;
         const t = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / (dist * dist), 0, 1);
         const ld = Math.hypot(o.x - (p.x + dx * t), o.z - (p.z + dz * t)); if (ld < lane) lane = ld;
       }
+      return { open, lane };
+    };
+    const scored = mates.map(q => {
+      const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz);
+      if (dist < 3.5 || dist > 46) return { q, score: -99, dist };
+      let tx0 = q.x + q.vx * .42, tz0 = q.z + q.vz * .42;
+      if (mode === 'cross') { tx0 = dir * (FIELD.halfX - 8.5); tz0 = clamp(q.z * .35, -6.5, 6.5); }
+      else if (mode === 'through') { tx0 = q.x + q.vx * .3 + dir * 6.4; tz0 = q.z + q.vz * .3; }
+      const { open, lane } = openness({ x: tx0, z: tz0 }, tx0 - p.x, tz0 - p.z, Math.hypot(tx0 - p.x, tz0 - p.z) || 1);
+      const openQ = Math.min(open, Math.hypot(q.x - p.x, q.z - p.z) > 0 ? 14 : 14);
       const forward = (q.x - p.x) * dir;
       let score;
       if (mode === 'cross') {
-        score = q.x * dir * .10 - Math.abs(q.z) * .06 + (q.role === 'FW' ? 1.2 : q.role === 'MF' ? .55 : 0) + open * .12 - dist * .015 + (q.x * dir > FIELD.halfX - 22 ? 1.1 : 0);
+        score = q.x * dir * .10 - Math.abs(q.z) * .06 + (q.role === 'FW' ? 1.2 : q.role === 'MF' ? .55 : 0) + openQ * .14 - dist * .015 + lane * .04;
       } else {
-        score = forward * .10 + open * .24 - Math.abs(q.z - p.z) * .014 + (q.role === 'FW' ? .35 : q.role === 'MF' ? .2 : 0) - dist * .012;
-        if (forward < -6) score -= .9;
-        if (lane < 2.0) score -= (2.0 - lane) * .65;
-        if (q.x * dir > FIELD.halfX - 4) score -= .6;
-        if (mode === 'through') score += forward * .05 + (q.role === 'FW' ? .5 : .15) - Math.abs(q.z - p.z) * .02;
+        score = forward * .10 + openQ * .24 - Math.abs(q.z - p.z) * .014 + (q.role === 'FW' ? .38 : q.role === 'MF' ? .22 : 0) - dist * .012;
+        if (forward < -6) score -= .7;
+        if (lane < 2.6) score -= (2.6 - lane) * 2.0;
+        if (openQ < 2.4) score -= (2.4 - openQ) * 1.1;
+        if (q.x * dir > FIELD.halfX - 4) score -= .5;
+        if (mode === 'through') score += forward * .05 + (q.role === 'FW' ? .55 : .15) - Math.abs(q.z - p.z) * .02 + lane * .08;
       }
       return { q, score, dist };
     }).sort((a, c) => c.score - a.score);
     const best = scored[0];
-    const threshold = mode === 'cross' ? .05 : (mode === 'through' ? .5 : .25);
+    const threshold = mode === 'cross' ? .05 : (mode === 'through' ? .35 : .2);
     if (!best || best.score < threshold) return false;
     const q = best.q;
-    let tx = q.x + q.vx * .2, tz = q.z + q.vz * .2, loft = mode === 'cross';
-    if (mode === 'through') tx += dir * 5.4;
+    let tx = q.x + q.vx * .42, tz = q.z + q.vz * .42, loft = mode === 'cross';
+    if (mode === 'through') { tx += dir * 6.4; tz += q.vz * .2; }
     if (mode === 'cross') { tx = dir * (FIELD.halfX - 8.5); tz = clamp(q.z * .35 + (Math.random() - .5) * 7, -6.5, 6.5); }
     const dist = Math.hypot(tx - p.x, tz - p.z);
     const speed = mode === 'cross' ? clamp(16 + dist * .2, 18, 26) : clamp((mode === 'through' ? 11.5 : 9.5) + dist * .43 + p.data.stats.passing * .02, 12, mode === 'through' ? 27 : 25);
@@ -721,15 +753,19 @@ export class MatchEngine {
         if (q.team === p.team || q.isGK) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < nearestOpp) { nearestOpp = d; nearestOppP = q; }
       }
-      const shootRange = p.data.stats.shooting > 78 ? 28 : 25;
-      if (distGoal < shootRange && Math.abs(p.z) < 18 && nearestOpp > 1.15) {
-        const pShoot = clamp((shootRange - distGoal) / shootRange * .9 + .16 + this.ai.shoot * .1, 0, .95);
+      const shootRange = p.data.stats.shooting > 78 ? 30 : 27;
+      if (distGoal < shootRange && Math.abs(p.z) < 20 && nearestOpp > 1.05) {
+        const pShoot = clamp((shootRange - distGoal) / shootRange * 1.05 + .22 + this.ai.shoot * .12, 0, .96);
         if (Math.random() < pShoot) { this.aiShoot(p); return; }
       }
-      const inFinal = p.x * dir > FIELD.halfX * .55;
-      if (inFinal && Math.abs(p.z) > 15 && Math.random() < .5) { if (this.aiPass(p, 'cross')) return; }
-      if (nearestOpp < 3.4 || Math.random() < .62) { if (this.aiPass(p, 'pass')) return; }
-      if (Math.random() < .4 && this.aiPass(p, 'through')) return;
+      const inFinal = p.x * dir > FIELD.halfX * .42;
+      if (inFinal) {
+        if (this.aiPass(p, 'through')) return;
+        if (Math.abs(p.z) > 12 && this.aiPass(p, 'cross')) return;
+      }
+      if (nearestOpp < 4.3 && Math.random() < .72) { if (this.aiPass(p, 'pass')) return; }
+      if (Math.random() < .48 && this.aiPass(p, 'through')) return;
+      if (Math.random() < .6 && this.aiPass(p, 'pass')) return;
     }
     let nearestOpp = 99, nearestOppP = null;
     for (const q of this.players) {
@@ -743,14 +779,14 @@ export class MatchEngine {
       if (ahead) { const sideDir = (p.z >= nearestOppP.z) ? 1 : -1; targetZ = p.z + sideDir * 6.5; }
     }
     targetZ = clamp(targetZ, -FIELD.halfZ + 2.5, FIELD.halfZ - 2.5);
-    const targetX = clamp(p.x + dir * 7, -FIELD.halfX + 2, FIELD.halfX - 2);
-    const sprint = nearestOpp > 3.5 && p.stamina > .25;
-    this.moveToward(p, targetX, targetZ, .90, sprint, dt, .3);
+    const targetX = clamp(p.x + dir * 9.5, -FIELD.halfX + 2, FIELD.halfX - 2);
+    const sprint = nearestOpp > .9 && p.stamina > .16;
+    this.moveToward(p, targetX, targetZ, 1.0, sprint, dt, .3);
   }
   updateAIOffBall(p, dt, ctx) {
     const b = this.ball, dir = this.dir[p.team];
     const attacking = ctx.attackingTeam === p.team;
-    if (b.passTarget === p && !b.owner) { this.moveToward(p, b.x + b.vx * .32, b.z + b.vz * .32, .98, p.stamina > .2, dt, .1); return; }
+    if (b.passTarget === p && !b.owner) { this.moveToward(p, b.x + b.vx * .3, b.z + b.vz * .3, 1.03, p.stamina > .2, dt, .1); return; }
     if (ctx.holdBack) {
       const tx = clamp(dir * (p.baseX + b.x * .18), -FIELD.halfX + 2, FIELD.halfX - 2);
       const tz = clamp(p.baseZ + b.z * .12, -FIELD.halfZ + 2, FIELD.halfZ - 2);
@@ -764,12 +800,23 @@ export class MatchEngine {
       const shift = possess ? 5 : 2.5;
       let tx = dir * (p.baseX + b.x * .3 + shift);
       let tz = p.baseZ + b.z * .22;
-      const push = (p.role === 'FW' ? 8 : p.role === 'MF' ? 4 : 0) * (possess ? 1 : .55);
+      const push = (p.role === 'FW' ? 10 : p.role === 'MF' ? 5 : 0) * (possess ? 1 : .55);
       tx += dir * push;
       if (p.role === 'MF' && Math.abs(p.baseZ) > 14) tz = p.baseZ * .9 + b.z * .12;
-      if (p.role === 'FW') tz = p.baseZ * .72 + b.z * .12 + Math.sin(this.time * .7 + p.idx) * 2.2;
+      if (p.role === 'FW') tz = p.baseZ * .62 + b.z * .12 + Math.sin(this.time * .7 + p.idx) * 2.6;
+      if (p.role === 'FW' && possess) tx = dir * (FIELD.halfX - 13 - Math.abs(p.baseZ) * .3) + dir * Math.sin(this.time * .5 + p.idx) * 2.4;
+      // drift away from nearby markers so the carrier always has an open outlet
+      let nearOpp = null, nearD = 99;
+      for (const q of this.players) {
+        if (q.team === p.team || q.isGK) continue;
+        const d = Math.hypot(q.x - tx, q.z - tz); if (d < nearD) { nearD = d; nearOpp = q; }
+      }
+      if (nearOpp && nearD < 2.7) {
+        const ax = tx - nearOpp.x, az = tz - nearOpp.z, al = Math.hypot(ax, az) || 1, k = (2.7 - nearD) * 1.7;
+        tx += ax / al * k; tz += az / al * k;
+      }
       tx = clamp(tx, -FIELD.halfX + 2, FIELD.halfX - 2); tz = clamp(tz, -FIELD.halfZ + 2, FIELD.halfZ - 2);
-      this.moveToward(p, tx, tz, .88, false, dt, .7); return;
+      this.moveToward(p, tx, tz, .9, false, dt, .55); return;
     }
     if (ctx.presser[p.team] === p) {
       const target = b.owner || b;

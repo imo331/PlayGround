@@ -874,7 +874,12 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.inMatch && !state.paused && engine && ['live', 'kickoff', 'intro'].includes(engine.state)) togglePause(true);
   });
-  window.addEventListener('resize', () => { if (state.inMatch) startTouchModeIfNeeded(); });
+  window.addEventListener('resize', () => {
+    if (!state.inMatch) return;
+    startTouchModeIfNeeded();
+    const portraitSmall = window.innerWidth <= 900 && window.innerHeight > window.innerWidth;
+    if (portraitSmall && engine && !state.paused && ['live', 'kickoff', 'intro'].includes(engine.state)) togglePause(true);
+  });
 }
 
 /* ------------------------------------------------------------------ */
